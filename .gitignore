@@ -1,0 +1,45 @@
+
+# Python bytecode
+__pycache__/
+*.py[cod]
+*.egg-info/
+
+# Virtual environments
+.venv/
+venv/
+
+# Development tools
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+.ipynb_checkpoints/
+
+# IDE
+.vscode/
+.idea/
+
+# Environment variables and secrets
+.env
+.env.*
+!.env.example
+
+# Dataset
+/data/raw/
+/data/interim/
+/data/processed/
+
+# Model checkpoints and training artifacts
+/outputs/checkpoints/
+/outputs/cache/
+*.pt
+*.pth
+*.ckpt
+
+# Logs
+*.log
+
+# Operating system
+.DS_Store
+Thumbs.db
+
