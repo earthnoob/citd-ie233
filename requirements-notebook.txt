@@ -1,0 +1,7 @@
+# Install into the existing project venv; keep the existing pinned requirements.
+libcst
+pandas
+matplotlib
+networkx
+notebook
+ipykernel

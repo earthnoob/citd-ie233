@@ -29,6 +29,9 @@ venv/
 /data/interim/
 /data/processed/
 
+# Output
+/outputs
+
 # Model checkpoints and training artifacts
 /outputs/checkpoints/
 /outputs/cache/
