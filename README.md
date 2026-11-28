@@ -57,3 +57,21 @@ Project initialization.
 Dataset suitability and source-label alignment
 have not yet been validated.
 
+## How to run
+
+- Install Pytorch for CUDA:
+  
+`python -m pip install torch==2.11.0 \
+    --index-url https://download.pytorch.org/whl/cu128`
+
+- Then install the rest of the packages:
+`python -m pip install -r requirements.txt
+python -m pip install -r requirements-notebook.txt
+python -m pip install -r requirements-model.txt`
+
+- Finally, start the notbook environment:
+
+`python -m ipykernel install --user \
+    --name citd-ie233 \
+    --display-name "Python (citd-ie233)"`
+

@@ -1,0 +1,7 @@
+# Install torch separately for your CPU/CUDA platform.
+torch-geometric
+scikit-learn
+numpy
+pandas
+matplotlib
+ipykernel
