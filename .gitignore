@@ -28,6 +28,7 @@ venv/
 /data/raw/
 /data/interim/
 /data/processed/
+/data/large_scale/
 
 # Output
 /outputs
