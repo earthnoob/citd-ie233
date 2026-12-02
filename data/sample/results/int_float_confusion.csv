@@ -1,0 +1,6 @@
+model,int_to_float,float_to_int,int_support,float_support
+Majority,0,0,2618,533
+B0_name,156,201,2618,533
+B0_doc,152,171,2618,533
+B1_syntax,73,199,2618,533
+B2_semantic,122,179,2618,533

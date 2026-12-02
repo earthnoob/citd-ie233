@@ -1,0 +1,4 @@
+@staticmethod
+def _get_json_url(mid) -> str:
+    json_url = f'https://video.wp.pl/api/v1/embed/{mid}'
+    return json_url

@@ -1,0 +1,156 @@
+group,sample_id,target,label,prediction,masked_function,read_occurrences
+B2_only,0026e6df8b1fda835557426b2a3ea08b332e7de965462273d23d5dbae2199371,item_id,str,str,"def activity_url(item_id) -> str:
+    return urljoin(BASE_URL, url_for('outbox_detail', item_id=item_id))",1
+B2_only,005ae00b0b28845cba0fb8d99eb21e6d1f055010eca338d3616a52d89f452474,newdata,dict,dict,"def update(self, newdata, secure: bool=False, deserialize: bool=True):
+    if secure:
+        if 'state' in newdata:
+            raise StateUpdateProhibitedError()
+        for protected in self.protected_fields:
+            if protected in newdata.keys():
+                raise UnprocessableError('%s is not allowed to be updated in this context' % protected)
+    if deserialize:
+        data = self.data.as_json()
+    else:
+        data = self.data.as_dict()
+    self.before_update(newdata)
+    data.update(newdata)
+    self.schema.validate(self.request, data, deserialize=deserialize, update_mode=True, context=self)
+    unique_constraint = getattr(self.schema, '__unique_constraint__', None)
+    if unique_constraint:
+        unique_search = []
+        msg = []
+        for c in unique_constraint:
+            unique_search.append(rulez.field[c] == data[c])
+            msg.append(f'{c}=({data[c]})')
+        res = self.collection.search(rulez.and_(*unique_search))
+        if res:
+            if res[0].identifier != self.identifier:
+                raise self.collection.exist_exc(' '.join(msg))
+    if deserialize:
+        cschema = dc2colanderjson.convert(self.schema, request=self.request)
+        cs = cschema()
+        cs = cs.bind(context=self, request=self.request)
+        data = cs.deserialize(data)
+    self.storage.update(self.collection, self.identifier, data)
+    dispatch = self.request.app.dispatcher(signals.OBJECT_UPDATED)
+    dispatch.dispatch(self.request, self)
+    self.after_updated()",4
+B2_only,009336d59a017da45ee941db3aaf26a4cbf0fa030172fce0e17cfacd10ab589e,nanopub,dict,dict,"def validate(nanopub, error_level: str='WARNING', validation_level: str='complete'):
+    """"""Validate Nanopub
+
+    Error Levels are similar to log levels - selecting WARNING includes both
+    WARNING and ERROR, selecting ERROR just includes ERROR
+
+    The validation result is a list of objects containing
+        {
+            'level': 'Warning|Error',
+            'section': 'Assertion|Annotation|Structure',
+            'label': '{Error|Warning}-{Assertion|Annotation|Structure}',  # to be used for faceting in Elasticsearch
+            'index': idx,  # Index of Assertion or Annotation in Nanopub - starts at 0
+            'msg': msg,  # Error or Warning message
+        }
+
+    Args:
+        nanopub: nanopub record starting with nanopub...
+    Returns:
+        list(tuples): [{'level': 'Warning', 'section': 'Assertion', 'label': 'Warning-Assertion', 'index': 0, 'msg': <msg>}]
+
+    """"""
+    validation_results = []
+    bel_version = config['bel']['lang']['default_bel_version']
+    try:
+        if not isinstance(nanopub['nanopub']['assertions'], list):
+            msg = 'Assertions must be a list/array'
+            validation_results.append({'level': 'Error', 'section': 'Structure', 'label': 'Error-Structure', 'msg': msg, 'msg_html': msg})
+    except Exception as e:
+        msg = 'Missing nanopub[""nanopub""][""assertions""]'
+        validation_results.append({'level': 'Error', 'section': 'Structure', 'label': 'Error-Structure', 'msg': msg, 'msg_html': msg})
+    try:
+        if 'name' in nanopub['nanopub']['type'] and 'version' in nanopub['nanopub']['type']:
+            pass
+        if nanopub['nanopub']['type']['name'].upper() == 'BEL':
+            bel_version = nanopub['nanopub']['type']['version']
+    except Exception as e:
+        msg = 'Missing or badly formed type - must have nanopub[""nanopub""][""type""] = {""name"": <name>, ""version"": <version}'
+        validation_results.append({'level': 'Error', 'section': 'Structure', 'label': 'Error-Structure', 'msg': msg, 'msg_html': msg})
+    try:
+        for key in ['uri', 'database', 'reference']:
+            if key in nanopub['nanopub']['citation']:
+                break
+        else:
+            msg = 'nanopub[""nanopub""][""citation""] must have either a uri, database or reference key.'
+            validation_results.append({'level': 'Error', 'section': 'Structure', 'label': 'Error-Structure', 'msg': msg, 'msg_html': msg})
+    except Exception as e:
+        msg = 'nanopub[""nanopub""] must have a ""citation"" key with either a uri, database or reference key.'
+        validation_results.append({'level': 'Error', 'section': 'Structure', 'label': 'Error-Structure', 'msg': msg, 'msg_html': msg})
+    if 'assertions' in nanopub['nanopub']:
+        nanopub['nanopub']['assertions'] = validate_assertions(nanopub['nanopub']['assertions'], validation_level=validation_level, error_level=error_level)
+    if 'annotations' in nanopub['nanopub']:
+        nanopub['nanopub']['annotations'] = validate_annotations(nanopub['nanopub']['annotations'], validation_level=validation_level)
+    nanopub['nanopub']['metadata']['gd_validation'] = copy.deepcopy(validation_results)
+    return nanopub",14
+B0_only,0151edeba0792040c3aff5a89e75dff4c03022b9bb9ad2d6c98dde99b34e7b51,delay,float,int,"async def start(self, delay=None) -> None:
+    """""" Start the timer
+
+        :param delay: An optional value representing an initial delay, in
+          seconds, to wait before calling the callback function the first
+          time. Subsequent calls will be made at the interval specified at
+          initialization. If not specified then the default value used will
+          be the interval specified at initialization.
+        """"""
+    if self._started:
+        logger.warning('Timer is already started')
+        return
+    self._started = True
+    self._running = False
+    self._cancelled = False
+    self._schedule(delay or self.interval)",1
+B0_only,0197e15ee38d9ac23b0c99c56ef47e39900faaadc774c005d0ff313854598712,field_value,str,dict,"def check_value(self, field_value) -> bool:
+    """"""Whether the field passes the check or not.""""""
+    if field_value[0].lower() != field_value[0]:
+        raise FixableValueError('The sentence must not be capitalized', f'**{field_value[0]}**{field_value[1:]}', f'{field_value[0].lower()}{field_value[1:]}')
+    if field_value[-1] in {'.', '!'}:
+        raise FixableValueError('The sentence must not end with a punctuation mark', f'{field_value[:-1]}**{field_value[-1]}**', field_value[:-1].strip())
+    return True",10
+B0_only,02e56dcf06cb55219a9a662085b3ddcbd309959a813fde35a368b7dc56e54f5f,user_answer,str,int,"def __init__(self, user_answer, correct_answer: str, question_num: int, correct: bool):
+    self.user_answer = user_answer
+    self.correct_answer = correct_answer
+    self.question_num = question_num
+    self.correct = correct",1
+int_float,004e1b50213a95a4ad3d329c9a6f95fd12f5274f5da73ebfaacb99b8ea3b98c3,var,float,int,"def _interpolate_points(var, point_list: Iterable[Tuple[float, float]]) -> float:
+    total = 0.0
+    for abscissa, ordinate in point_list:
+        if not ordinate:
+            continue
+        term = ordinate
+        for other_abscissa, unused_ordinate in point_list:
+            if other_abscissa == abscissa:
+                continue
+            term *= (var - other_abscissa) / (abscissa - other_abscissa)
+        total += term
+    return total",1
+int_float,00520f92aecbcb3738d121daacca09edf7e73105f723b79f3010b87d9baf2478,height,float,int,"def generate_dev(dirpath: str, diameter: float, height, pitch: float, lead_width: float, author: str, version: str, create_date: Optional[str]) -> None:
+    name = 'Capacitor Radial ⌀{}x{}/{}mm'.format(diameter, height, pitch)
+    variant = get_variant(diameter, height, pitch, lead_width)
+
+    def _uuid(identifier: str) -> str:
+        return uuid('dev', variant, identifier)
+    device = Device(uuid=_uuid('dev'), name=Name(name), description=Description('Generic polarized radial electrolytic capacitor.\\n\\n' + 'Diameter: {} mm\\n'.format(diameter) + 'Height: {} mm\\n'.format(height) + 'Lead Spacing: {} mm\\n'.format(pitch) + 'Max. Lead Diameter: {} mm\\n\\n'.format(lead_width) + 'Generated with {}'.format(generator)), keywords=Keywords('electrolytic,capacitor,polarized,radial,c,cap,cpol'), author=Author(author), version=Version(version), created=Created(create_date or now()), deprecated=Deprecated(False), category=Category('c011cc6b-b762-498e-8494-d1994f3043cf'), component_uuid=ComponentUUID('c54375c5-7149-4ded-95c5-7462f7301ee7'), package_uuid=PackageUUID(uuid('pkg', variant, 'pkg')))
+    device.add_pad(ComponentPad(uuid=uuid('pkg', variant, 'pad-plus'), signal=SignalUUID('e010ecbb-6210-4da3-9270-ebd58656dbf0')))
+    device.add_pad(ComponentPad(uuid=uuid('pkg', variant, 'pad-minus'), signal=SignalUUID('af3ffca8-0085-4edb-a775-fcb759f63411')))
+    pkg_dir_path = path.join(dirpath, device.uuid)
+    if not (path.exists(pkg_dir_path) and path.isdir(pkg_dir_path)):
+        makedirs(pkg_dir_path)
+    with open(path.join(pkg_dir_path, '.librepcb-dev'), 'w') as f:
+        f.write('0.1\n')
+    with open(path.join(pkg_dir_path, 'device.lp'), 'w') as f:
+        f.write(str(device))
+        f.write('\n')
+    print('Wrote device {}'.format(name))",3
+int_float,00f70c9abfa3265e2b8b3b6d5b2d1fd5e65bf80e93a893edb267498c621924c4,quantity,float,int,"async def place_limit_order(self, account: ACCOUNT_T, instrument: Any, price: float, quantity, text: str) -> str:
+    """"""
+        create a new limit order in the exchange.
+
+        It would return an uuid of the order, you can find the order by id.
+        """"""
+    raise NotImplementedError()",0

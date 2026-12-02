@@ -3,8 +3,7 @@ import ast
 from collections import Counter
 import libcst as cst
 from libcst.metadata import MetadataWrapper,ScopeProvider,ExpressionContextProvider,FunctionScope
-from src.data.audit_parameter_alignment import function_arguments
-from src.data.mask_annotations import ast_shape
+from .parameters import ast_shape, function_arguments
 from src.graph.build_program_graph import ProgramGraphBuilder, GraphError, all_params
 from src.model.prepare import safe_docstring
 from .collect import ast_functions

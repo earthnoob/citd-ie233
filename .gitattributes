@@ -1,0 +1,3 @@
+*.py text eol=lf
+*.ipynb text eol=lf
+data/sample/** -text

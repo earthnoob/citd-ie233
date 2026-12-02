@@ -1,0 +1,45 @@
+{
+  "corpus_sha256": "5ee072ca02a431f655cf4f0be3071c2cbc87f05ae1f07d2a6f4f3dd78d8e0b23",
+  "split_sha256": "05bbaed828f6b19adb7004b911156e83a2a345f032ee77a12b284116bc731a7e",
+  "seed": 42,
+  "classes": [
+    "bool",
+    "bytes",
+    "dict",
+    "float",
+    "int",
+    "str"
+  ],
+  "counts": {
+    "train": 66447,
+    "val": 14164,
+    "test": 14042
+  },
+  "class_counts": {
+    "test": {
+      "bool": 1182,
+      "bytes": 388,
+      "dict": 425,
+      "float": 533,
+      "int": 2618,
+      "str": 8896
+    },
+    "train": {
+      "bool": 5564,
+      "bytes": 1783,
+      "dict": 1875,
+      "float": 2596,
+      "int": 13623,
+      "str": 41006
+    },
+    "val": {
+      "bool": 1246,
+      "bytes": 454,
+      "dict": 398,
+      "float": 593,
+      "int": 2810,
+      "str": 8663
+    }
+  },
+  "min_eval_support": 20
+}

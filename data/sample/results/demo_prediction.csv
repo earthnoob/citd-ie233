@@ -1,0 +1,7 @@
+label,softmax_score
+str,0.9109563
+bytes,0.07575794
+int,0.01074287
+float,0.0014285818
+dict,0.000623638
+bool,0.000490649

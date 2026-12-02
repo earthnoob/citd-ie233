@@ -1,0 +1,51 @@
+{
+  "corpus_sha256": "5ee072ca02a431f655cf4f0be3071c2cbc87f05ae1f07d2a6f4f3dd78d8e0b23",
+  "split_sha256": "05bbaed828f6b19adb7004b911156e83a2a345f032ee77a12b284116bc731a7e",
+  "classes": [
+    "bool",
+    "bytes",
+    "dict",
+    "float",
+    "int",
+    "str"
+  ],
+  "class_id": {
+    "bool": 0,
+    "bytes": 1,
+    "dict": 2,
+    "float": 3,
+    "int": 4,
+    "str": 5
+  },
+  "budget": 66447,
+  "seed": 42,
+  "split_seed": 42,
+  "epochs": 30,
+  "patience": 7,
+  "batch_size": 32,
+  "hidden": 96,
+  "steps": 4,
+  "lr": 0.002,
+  "models": [
+    "B0_name",
+    "B0_doc",
+    "B1_syntax",
+    "B2_semantic"
+  ],
+  "torch": "2.11.0+cu128",
+  "pyg": "2.8.1",
+  "code_sha256": {
+    "src/model/train.py": "bce02f4336b1c3173e4ce5345e7799dd67552e2429c6498423d413d1c4d43a2a",
+    "src/model/prepare.py": "1afe963b04220408b054deb7435ed74ed4cfc6790264782ee1f7d5a4af2ef2df",
+    "src/model/evaluate.py": "1d9d2c8bcb8d0393e870957f20f9eccde783b00d389732da7a2bc5bdba9c3487",
+    "src/data/audit_parameter_alignment.py": "dd8342170a3f1d50a9131c89127c98a104ad83d1614c70b1dcc71fb866a879b2",
+    "src/data/mask_annotations.py": "0928d5e42df52d77fc81312a0bc37646e73c9685f92bc121e57df81d2cf6b872",
+    "src/scale/collect.py": "4ef7da2f23dd5c2d26f22160ff850c0acc79c39f28b6a3d15ae7e5d666e3beb0",
+    "src/scale/qualified.py": "5e375f7b2deb2df39387b8b5adffa7d1f317dca4e021879e189b980cadf4bc1c",
+    "src/scale/dataset.py": "4e4cf2905389fa1ed6ad51296c17b7ec96c52ba24dacb62b7401f135a80951d4",
+    "src/scale/training.py": "3c23bd804b4afe0643b5b11aa19173a1255fdb33ecb96686e3b669ae43946bf0",
+    "src/graph/build_program_graph.py": "e1cde942daaf91bcb1fc14055def8054db480571a6c475ab642872823657d4ce"
+  },
+  "train_ids_sha256": "b699ba46af67cdb764c0989ac79af8664d5c6221fdad8f9ccbf185bd86ed5a19",
+  "val_ids_sha256": "c6bdb2e21ff1db32b006b64f102fbc0b8631a95389d7f12436fe034211c1f508"
+}

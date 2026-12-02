@@ -24,21 +24,17 @@ venv/
 .env.*
 !.env.example
 
-# Dataset
-/data/raw/
-/data/interim/
-/data/processed/
-/data/large_scale/
-
-# Output
-/outputs
-
-# Model checkpoints and training artifacts
-/outputs/checkpoints/
-/outputs/cache/
+# Only the curated offline sample belongs in Git.
+/data/*
+!/data/sample/
+*.sqlite
+*.sqlite-wal
+*.sqlite-shm
+/outputs/
 *.pt
 *.pth
 *.ckpt
+!/data/sample/model/B2_semantic.pt
 
 # Logs
 *.log

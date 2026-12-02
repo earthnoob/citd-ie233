@@ -4,13 +4,8 @@ Syntax nodes are a projection of LibCST (not the literal Python AST).
 Semantic edges describe scoped variable uses and simple assignments, not
 complete interprocedural or control-flow-sensitive data flow.
 """
-import argparse
 import ast
-from collections import Counter, deque
-import hashlib
-import json
-from pathlib import Path
-import re
+from collections import Counter
 
 import libcst as cst
 from libcst.metadata import (
@@ -130,7 +125,7 @@ class ProgramGraphBuilder:
     def project(self, node, parent, in_body):
         """Recursively project the CST: nesting is handled by recursion."""
         if isinstance(node, cst.Annotation):
-            # Conservative pilot: no annotation syntax, including non-targets.
+            # Omit annotation syntax, including annotations on other parameters.
             return
         if isinstance(node, (cst.FunctionDef, cst.ClassDef, cst.Lambda)):
             # Root is handled separately. Skip nested scope subtrees for MVP.
@@ -241,91 +236,3 @@ def validate_graph(graph):
     if not any(s == target and typ == "PARAM_OF" and nodes[t]["kind"] == "function"
                for s, t, typ in keys):
         raise GraphError("Target has no function-parameter edge")
-
-
-def build_manifest_row(row, output_dir, max_nodes):
-    if row["target_kind"] != "parameter" or row["masking_mode"] != "single_target":
-        raise GraphError("Unsupported target or masking mode")
-    sample_id = row["sample_id"]
-    if not re.fullmatch(r"[0-9a-f]{64}", sample_id):
-        raise GraphError("Invalid sample ID")
-    source = Path(row["masked_source_path"]).read_bytes()
-    if hashlib.sha256(source).hexdigest() != row["masked_sha256"]:
-        raise GraphError("Masked source checksum mismatch")
-    target = validate_masked_target(source, row["function_qname"], row["symbol_name"])
-    if (target.lineno, target.col_offset) != (row["masked_parameter_line"],
-                                               row["masked_parameter_col_utf8"]):
-        raise GraphError("Target position differs from masking manifest")
-    graph = build_program_graph(source, row["function_qname"], row["symbol_name"], max_nodes)
-    path = output_dir / "graphs" / f"{sample_id}.json"
-    path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(json.dumps(graph, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
-    result = {key: row[key] for key in ("sample_id", "repo_id", "commit", "dataset_path",
-                                        "function_qname", "symbol_name", "target_kind")}
-    result.update(graph_path=str(path), target_node_id=graph["target_node_id"],
-                  num_nodes=len(graph["nodes"]), num_edges=len(graph["edges"]))
-    return result, graph
-
-
-def run(manifest, output_dir, min_graphs=20, max_nodes=2000):
-    output_dir.mkdir(parents=True, exist_ok=True)
-    counts, edge_counts, graphs_with, notes = Counter(), Counter(), Counter(), Counter()
-    seen = set()
-    with (manifest.open(encoding="utf-8") as inputs,
-          (output_dir / "graph_manifest.jsonl").open("w", encoding="utf-8") as outputs,
-          (output_dir / "failures.jsonl").open("w", encoding="utf-8") as failures):
-        for line in inputs:
-            if not line.strip():
-                continue
-            counts["seen"] += 1
-            row = {}
-            try:
-                row = json.loads(line)
-                if row["sample_id"] in seen:
-                    raise GraphError("Duplicate sample ID")
-                seen.add(row["sample_id"])
-                record, graph = build_manifest_row(row, output_dir, max_nodes)
-            except (OSError, ValueError, KeyError, SyntaxError, cst.ParserSyntaxError,
-                    cst.CSTValidationError, NotImplementedError, RecursionError) as exc:
-                counts["failed"] += 1
-                failure = {"sample_id": row.get("sample_id"), "error": str(exc)}
-                failures.write(json.dumps(failure, ensure_ascii=False) + "\n")
-                print("FAIL", failure)
-                continue
-            outputs.write(json.dumps(record, ensure_ascii=False) + "\n")
-            counts["graphs"] += 1
-            counts["nodes"] += len(graph["nodes"])
-            counts["edges"] += len(graph["edges"])
-            per_graph = Counter(e["type"] for e in graph["edges"])
-            edge_counts.update(per_graph)
-            graphs_with.update(per_graph.keys())
-            notes.update(graph["extraction_notes"])
-            print(f"GRAPH {row['function_qname']}::{row['symbol_name']} "
-                  f"nodes={record['num_nodes']} edges={record['num_edges']}")
-    passed = counts["graphs"] >= min_graphs and counts["failed"] == 0
-    summary = {"seen": counts["seen"], "graphs": counts["graphs"], "failed": counts["failed"],
-               "total_nodes": counts["nodes"], "total_edges": counts["edges"],
-               "edge_counts": dict(sorted(edge_counts.items())),
-               "graphs_with_edge_type": dict(sorted(graphs_with.items())),
-               "extraction_notes": dict(sorted(notes.items())),
-               "min_graphs": min_graphs, "passed": passed}
-    (output_dir / "summary.json").write_text(json.dumps(summary, indent=2) + "\n", encoding="utf-8")
-    print("\n=== GRAPH SUMMARY ===\n" + json.dumps(summary, indent=2))
-    return passed
-
-
-def main():
-    p = argparse.ArgumentParser(description=__doc__)
-    p.add_argument("--manifest", type=Path, default=Path("data/interim/masking/input_manifest.jsonl"))
-    p.add_argument("--output-dir", type=Path, default=Path("data/interim/program_graphs"))
-    p.add_argument("--min-graphs", type=int, default=20)
-    p.add_argument("--max-nodes", type=int, default=2000)
-    args = p.parse_args()
-    if args.min_graphs < 1 or args.max_nodes < 1:
-        p.error("Limits must be positive")
-    if not run(args.manifest, args.output_dir, args.min_graphs, args.max_nodes):
-        raise SystemExit(1)
-
-
-if __name__ == "__main__":
-    main()

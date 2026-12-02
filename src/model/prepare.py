@@ -1,32 +1,16 @@
 """Load verified graph artifacts, split grouped samples and encode train-only vocabularies."""
 import ast
-from collections import Counter, defaultdict
-import hashlib
-import json
+from collections import defaultdict
 import re
-from pathlib import Path
 
 import numpy as np
 
 BASE_EDGES = {'SYNTAX_CHILD', 'DECLARES'}
 SEMANTIC_EDGES = {'PARAM_OF', 'USED_AT', 'WRITTEN_AT', 'ASSIGNED_FROM'}
-NODE_KINDS = {'syntax', 'expression', 'occurrence', 'identifier', 'parameter', 'variable', 'function'}
 # Fixed, label-independent blacklist. Only a conservative summary is retained.
 TYPE_WORDS = re.compile(r'\b(?:str|string|int|integer|float|double|bool|boolean|dict|dictionary|mapping|bytes|byte|list|tuple|set|complex|any|none|optional|union|type|typing|sequence|iterable|callable)\b', re.I)
 PAD, UNK = '<PAD>', '<UNK>'
 NAME_WIDTH, DOC_WIDTH = 8, 32
-
-
-def jsonl(path):
-    records = {}
-    for line in Path(path).read_text(encoding='utf-8').splitlines():
-        if line.strip():
-            row = json.loads(line)
-            key = row['sample_id']
-            if key in records:
-                raise ValueError(f'Duplicate sample_id in {path}: {key}')
-            records[key] = row
-    return records
 
 
 def words(value):
@@ -63,49 +47,6 @@ def safe_docstring(source, function, target):
     if TYPE_WORDS.search(summary) or re.search(r'(?<!\w)' + re.escape(target) + r'(?!\w)', summary, re.I):
         return ''
     return summary
-
-
-def load_samples(root):
-    root = Path(root)
-    gm = jsonl(root / 'data/interim/program_graphs/graph_manifest.jsonl')
-    im = jsonl(root / 'data/interim/masking/input_manifest.jsonl')
-    labels = jsonl(root / 'data/interim/masking/labels.jsonl')
-    if set(gm) != set(im) or set(gm) != set(labels):
-        raise ValueError('Graph/input/label manifests differ; inspect Notebook 01 outputs first')
-    records = []
-    for sid, m in gm.items():
-        inp = im[sid]
-        for key in ('repo_id', 'commit', 'dataset_path', 'function_qname', 'symbol_name', 'target_kind'):
-            if m[key] != inp[key]:
-                raise ValueError(f'Manifest mismatch: {sid} {key}')
-        source = (root / inp['masked_source_path']).read_bytes()
-        if hashlib.sha256(source).hexdigest() != inp['masked_sha256']:
-            raise ValueError(f'Masked source hash mismatch: {sid}')
-        graph = json.loads((root / m['graph_path']).read_text(encoding='utf-8'))
-        nodes, edges, target = graph['nodes'], graph['edges'], graph['target_node_id']
-        if graph['schema_version'] != 1 or [n['id'] for n in nodes] != list(range(len(nodes))):
-            raise ValueError(f'Invalid graph schema: {sid}')
-        if (not 0 <= target < len(nodes) or target != m['target_node_id'] or
-            nodes[target]['kind'] != 'parameter' or nodes[target]['name'] != m['symbol_name'] or
-            len(nodes) != m['num_nodes'] or len(edges) != m['num_edges']):
-            raise ValueError(f'Graph identity mismatch: {sid}')
-        if any(n['kind'] not in NODE_KINDS for n in nodes):
-            raise ValueError(f'Unknown node kind: {sid}')
-        if any(e['type'] not in BASE_EDGES | SEMANTIC_EDGES or not 0 <= e['source'] < len(nodes) or not 0 <= e['target'] < len(nodes) for e in edges):
-            raise ValueError(f'Invalid edge: {sid}')
-        doc = safe_docstring(source, m['function_qname'], m['symbol_name'])
-        records.append(dict(sample_id=sid, repo_id=m['repo_id'], function=m['function_qname'],
-                            target=m['symbol_name'], source_sha256=inp['source_sha256'],
-                            label=labels[sid]['label_normalized'], graph=graph, doc=doc))
-    return records
-
-
-def choose_classes(records, min_count=10):
-    counts = Counter(r['label'] for r in records)
-    classes = sorted(c for c, n in counts.items() if n >= min_count)
-    if len(classes) < 6:
-        raise ValueError('Fewer than 6 eligible classes: Top-5 would be weak/trivial. Collect more examples or explicitly revise the task.')
-    return [r for r in records if r['label'] in classes], classes, counts
 
 
 def grouped_split(records, classes, seed=42, trials=4000):
@@ -163,22 +104,6 @@ def grouped_split(records, classes, seed=42, trials=4000):
         assert not ({records[i]['repo_id'] for i in split[a]} & {records[i]['repo_id'] for i in split[b]})
         assert not ({records[i]['source_sha256'] for i in split[a]} & {records[i]['source_sha256'] for i in split[b]})
     return split
-
-
-def make_vocab(tokens, min_freq=1, max_size=16000):
-    counts = Counter(tokens)
-    entries = sorted((t for t, c in counts.items() if c >= min_freq and t not in (PAD, UNK)), key=lambda t: (-counts[t], t))
-    return {t: i for i, t in enumerate([PAD, UNK] + entries[:max_size-2])}
-
-
-def fit_vocab(train):
-    nodes = [n for r in train for n in r['graph']['nodes']]
-    return {
-        'name': make_vocab(w for n in nodes for w in words(n['name'] or n['token'])),
-        'doc': make_vocab(w for r in train for w in words(r['doc'])),
-        'kind': make_vocab(n['kind'] for n in nodes),
-        'syntax': make_vocab(n['syntax_type'] for n in nodes),
-    }
 
 
 def pad_tokens(tokens, vocab, width):

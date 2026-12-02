@@ -66,10 +66,6 @@ def freeze(run, min_samples=50001, seed=42, trials=4000, min_eval_support=20):
     df=pd.DataFrame(out).sort_values(['split','sample_id']).reset_index(drop=True)
     table=pd.crosstab(df.label,df.split)
     if (table[['val','test']]<min_eval_support).any().any(): raise ValueError(f'Insufficient evaluation support (minimum {min_eval_support} per class):\n{table}\nCollect more before freeze.')
-    # Check independent pilot exclusion, also catches cross-repo exact copies.
-    with readonly(run) as db:
-        old_repos={r[0] for r in db.execute('SELECT repo FROM pilot_repo')}; old_hashes={r[0] for r in db.execute('SELECT hash FROM pilot_hash')}
-    if set(df.repo_id)&old_repos or set(df.source_sha256)&old_hashes: raise ValueError('Pilot overlap')
     df.to_csv(split_path,index=False)
     config={'corpus_sha256':fingerprint,'split_sha256':digest(split_path.read_bytes()),'seed':seed,'classes':list(CLASSES),'counts':df.split.value_counts().to_dict(),'class_counts':{k:dict(v) for k,v in table.to_dict().items()},'min_eval_support':min_eval_support}
     atomic_json(path,config); return config,df

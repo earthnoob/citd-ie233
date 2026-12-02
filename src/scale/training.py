@@ -25,7 +25,7 @@ def save_pt(path,data):
 
 
 def model_code_hashes():
-    return {str(p):sha_file(p) for p in map(Path,['src/model/train.py','src/model/prepare.py','src/model/evaluate.py','src/data/audit_parameter_alignment.py','src/data/mask_annotations.py','src/scale/collect.py','src/scale/qualified.py','src/scale/dataset.py','src/scale/training.py','src/graph/build_program_graph.py'])}
+    return {str(p):sha_file(p) for p in map(Path,['src/model/train.py','src/model/prepare.py','src/model/evaluate.py','src/scale/parameters.py','src/scale/collect.py','src/scale/qualified.py','src/scale/dataset.py','src/scale/training.py','src/graph/build_program_graph.py'])}
 
 
 def setup(run,output,budget,seed=42,split_seed=42,epochs=30,patience=7,batch_size=32,hidden=96,steps=4,lr=.002):

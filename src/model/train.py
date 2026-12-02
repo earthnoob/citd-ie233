@@ -1,6 +1,4 @@
 """Reusable GGNN and textual baselines. PyG is required only for graph batches/models."""
-from collections import Counter
-import copy
 import random
 
 import numpy as np
@@ -103,45 +101,3 @@ def predict(model, loader, device):
         logits.append(model(batch).cpu())
         labels.append(batch.y.cpu())
     return torch.cat(logits), torch.cat(labels)
-
-
-def fit_model(variant, vocab, classes, train_data, val_data, device, *, seed=42, epochs=30, patience=7, batch_size=32, hidden=96, steps=4, lr=.002):
-    from torch_geometric.loader import DataLoader
-    seed_everything(seed)
-    loader = DataLoader(train_data,batch_size=batch_size,shuffle=True,generator=torch.Generator().manual_seed(seed))
-    val_loader = DataLoader(val_data,batch_size=batch_size,shuffle=False)
-    model = TypeClassifier(variant,vocab,len(classes),hidden,steps).to(device)
-    counts = Counter(int(d.y.item()) for d in train_data)
-    # Mild class balancing: inverse square root of training-only class counts.
-    weight = torch.tensor([counts[i]**(-.5) for i in range(len(classes))], dtype=torch.float32,device=device)
-    weight /= weight.mean()
-    criterion = nn.CrossEntropyLoss(weight=weight)
-    optimizer = torch.optim.AdamW(model.parameters(), lr=lr, weight_decay=1e-4)
-    history = []
-    best_score, best_epoch, best_state = -1., 0, None
-    for epoch in range(1,epochs+1):
-        model.train()
-        loss_sum = 0.
-        for batch in loader:
-            batch = batch.to(device)
-            optimizer.zero_grad(set_to_none=True)
-            logits = model(batch)
-            loss = criterion(logits,batch.y)
-            loss.backward()
-            nn.utils.clip_grad_norm_(model.parameters(), 5.)
-            optimizer.step()
-            loss_sum += loss.item()*batch.y.numel()
-        val_logits, val_y = predict(model,val_loader,device)
-        val = scores(val_logits,val_y,len(classes))
-        val_loss = nn.functional.cross_entropy(val_logits,val_y,weight=weight.cpu()).item()
-        record = {'model':variant,'epoch':epoch,'train_loss':loss_sum/len(train_data),'val_loss':val_loss,**{f'val_{k}':v for k,v in val.items()}}
-        history.append(record)
-        if val['macro_f1'] > best_score:
-            best_score, best_epoch = val['macro_f1'], epoch
-            best_state = {k:v.detach().cpu().clone() for k,v in model.state_dict().items()}
-        if epoch == 1 or epoch % 5 == 0:
-            print(f'{variant} epoch {epoch}: loss={record["train_loss"]:.4f}, val macro-F1={val["macro_f1"]:.4f}')
-        if epoch - best_epoch >= patience:
-            break
-    model.load_state_dict(best_state)
-    return model, history, best_epoch

@@ -1,0 +1,3 @@
+def finalize_error_summary(error_summary) -> str:
+    error_summary = error_summary + '</ul>\n'
+    return error_summary

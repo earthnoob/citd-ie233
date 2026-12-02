@@ -1,11 +1,8 @@
-import hashlib
 import json
-from pathlib import Path
-import tempfile
 import unittest
 
 from src.graph.build_program_graph import (
-    build_program_graph, build_manifest_row, GraphError, validate_graph,
+    build_program_graph, GraphError, validate_graph,
 )
 
 
@@ -82,27 +79,6 @@ class ProgramGraphTests(unittest.TestCase):
         g = build_program_graph('def f(x):\n    a, b = x\n    return a\n', 'f', 'x')
         self.assertEqual(len(edges(g, 'ASSIGNED_FROM')), 0)
         self.assertEqual(g['extraction_notes']['assignment_targets_unsupported'], 1)
-
-    def test_manifest_integrity_and_label_separation(self):
-        with tempfile.TemporaryDirectory() as tmp:
-            root = Path(tmp)
-            source = b'def f(x):\n    return x\n'
-            path = root / 'source.py'
-            path.write_bytes(source)
-            row = {'sample_id': 'a' * 64, 'repo_id': 'org/repo', 'commit': 'a' * 40,
-                   'dataset_path': 'repos/org/repo/source.py', 'masked_source_path': str(path),
-                   'function_qname': 'f', 'symbol_name': 'x', 'target_kind': 'parameter',
-                   'masking_mode': 'single_target', 'masked_sha256': hashlib.sha256(source).hexdigest(),
-                   'masked_parameter_line': 1, 'masked_parameter_col_utf8': 6,
-                   'label_normalized': 'NOT_A_FEATURE'}
-            record, g = build_manifest_row(row, root, 100)
-            self.assertTrue(Path(record['graph_path']).is_file())
-            self.assertNotIn('NOT_A_FEATURE', json.dumps(g))
-            self.assertNotIn('label_normalized', record)
-            path.write_bytes(b'def f(x):\n    return 1\n')
-            with self.assertRaises(GraphError):
-                build_manifest_row(row, root, 100)
-
 
 if __name__ == '__main__':
     unittest.main()

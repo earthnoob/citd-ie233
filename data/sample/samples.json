@@ -1,0 +1,38 @@
+[
+  {
+    "sample_id": "2ea8e43e9c4198f3a28025d3e1c81d1986447e24bcf80cae11fdbd186332cf7c",
+    "repo_id": "pandas-dev/pandas",
+    "function": "StataWriter._null_terminate_str",
+    "target": "s",
+    "label": "str",
+    "split": "train",
+    "source_sha256": "e67aac6312bc6b438755f91672c61856b4ba0c9d8cd5dc7c74eae8a01c4d935e",
+    "graph_sha256": "699255ae4593398cdd6e8ecb566add02aad5d9bef36ca4e01263a4cb8992013f",
+    "graph": "graphs/graph_example_1.json",
+    "source": "graphs/graph_example_1.py.txt"
+  },
+  {
+    "sample_id": "0dfef2bcb2149ec00c8f389adebb29d2040292fd18d89c4d53a9fed904b2fd52",
+    "repo_id": "arxiv/arxiv-submission-ui",
+    "function": "finalize_error_summary",
+    "target": "error_summary",
+    "label": "str",
+    "split": "train",
+    "source_sha256": "1d5583a688a4c53f98ad9677e1a7bbb48b0d78dbece163a7789921bc8e3b253d",
+    "graph_sha256": "e54303e37d85f6cef21b7c1d25688cd35bf1c6b93d199ada9761bb09d8638a93",
+    "graph": "graphs/graph_example_2.json",
+    "source": "graphs/graph_example_2.py.txt"
+  },
+  {
+    "sample_id": "5161388d8a917ce65cb2d31c1744cb3a43894b958ef088a36df78035cc5b4f39",
+    "repo_id": "radzak/rtv-downloader",
+    "function": "Wp._get_json_url",
+    "target": "mid",
+    "label": "int",
+    "split": "train",
+    "source_sha256": "873b58d858f96d9928b5781fdba6c11cb8b1d095ddae516ccfb9ea1ec82ed377",
+    "graph_sha256": "07770501673a144a94745b84be0a8024088c6d6eb3000d116dab300934a6f962",
+    "graph": "graphs/graph_example_3.json",
+    "source": "graphs/graph_example_3.py.txt"
+  }
+]

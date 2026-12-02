@@ -1,0 +1,180 @@
+{
+  "schema_version": 1,
+  "target_node_id": 1,
+  "nodes": [
+    {
+      "id": 0,
+      "kind": "function",
+      "syntax_type": "FunctionDef",
+      "name": "_get_json_url",
+      "token": "_get_json_url"
+    },
+    {
+      "id": 1,
+      "kind": "parameter",
+      "syntax_type": "Symbol",
+      "name": "mid",
+      "token": "mid"
+    },
+    {
+      "id": 2,
+      "kind": "syntax",
+      "syntax_type": "Param",
+      "name": "mid",
+      "token": "mid"
+    },
+    {
+      "id": 3,
+      "kind": "syntax",
+      "syntax_type": "SimpleStatementLine",
+      "name": "",
+      "token": ""
+    },
+    {
+      "id": 4,
+      "kind": "syntax",
+      "syntax_type": "Assign",
+      "name": "",
+      "token": ""
+    },
+    {
+      "id": 5,
+      "kind": "syntax",
+      "syntax_type": "AssignTarget",
+      "name": "",
+      "token": ""
+    },
+    {
+      "id": 6,
+      "kind": "occurrence",
+      "syntax_type": "Name",
+      "name": "json_url",
+      "token": "json_url"
+    },
+    {
+      "id": 7,
+      "kind": "variable",
+      "syntax_type": "Symbol",
+      "name": "json_url",
+      "token": "json_url"
+    },
+    {
+      "id": 8,
+      "kind": "expression",
+      "syntax_type": "FormattedString",
+      "name": "",
+      "token": ""
+    },
+    {
+      "id": 9,
+      "kind": "occurrence",
+      "syntax_type": "Name",
+      "name": "mid",
+      "token": "mid"
+    },
+    {
+      "id": 10,
+      "kind": "syntax",
+      "syntax_type": "SimpleStatementLine",
+      "name": "",
+      "token": ""
+    },
+    {
+      "id": 11,
+      "kind": "syntax",
+      "syntax_type": "Return",
+      "name": "",
+      "token": ""
+    },
+    {
+      "id": 12,
+      "kind": "occurrence",
+      "syntax_type": "Name",
+      "name": "json_url",
+      "token": "json_url"
+    }
+  ],
+  "edges": [
+    {
+      "source": 0,
+      "target": 2,
+      "type": "SYNTAX_CHILD"
+    },
+    {
+      "source": 1,
+      "target": 2,
+      "type": "DECLARES"
+    },
+    {
+      "source": 1,
+      "target": 0,
+      "type": "PARAM_OF"
+    },
+    {
+      "source": 0,
+      "target": 3,
+      "type": "SYNTAX_CHILD"
+    },
+    {
+      "source": 3,
+      "target": 4,
+      "type": "SYNTAX_CHILD"
+    },
+    {
+      "source": 4,
+      "target": 5,
+      "type": "SYNTAX_CHILD"
+    },
+    {
+      "source": 5,
+      "target": 6,
+      "type": "SYNTAX_CHILD"
+    },
+    {
+      "source": 7,
+      "target": 6,
+      "type": "WRITTEN_AT"
+    },
+    {
+      "source": 4,
+      "target": 8,
+      "type": "SYNTAX_CHILD"
+    },
+    {
+      "source": 8,
+      "target": 9,
+      "type": "SYNTAX_CHILD"
+    },
+    {
+      "source": 1,
+      "target": 9,
+      "type": "USED_AT"
+    },
+    {
+      "source": 0,
+      "target": 10,
+      "type": "SYNTAX_CHILD"
+    },
+    {
+      "source": 10,
+      "target": 11,
+      "type": "SYNTAX_CHILD"
+    },
+    {
+      "source": 11,
+      "target": 12,
+      "type": "SYNTAX_CHILD"
+    },
+    {
+      "source": 7,
+      "target": 12,
+      "type": "USED_AT"
+    },
+    {
+      "source": 8,
+      "target": 7,
+      "type": "ASSIGNED_FROM"
+    }
+  ],
+  "extraction_notes": {}
+}

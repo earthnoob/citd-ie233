@@ -3,12 +3,8 @@
 This module uses only the Python standard library. Render with Graphviz dot.
 A large graph is displayed as an induced neighborhood, not a full graph.
 """
-import argparse
 from collections import defaultdict, deque
 import json
-from pathlib import Path
-import subprocess
-import shutil
 
 COLORS = {'SYNTAX_CHILD': '#a0a7b0', 'DECLARES': '#64748b', 'PARAM_OF': '#2563eb',
           'USED_AT': '#9333ea', 'WRITTEN_AT': '#d97706', 'ASSIGNED_FROM': '#16806a'}
@@ -62,43 +58,3 @@ def to_dot(graph, title, max_nodes=35):
             lines.append(f'  n{s} -> n{t} [label={q(relation)}, color={q(COLORS[relation])}];')
     lines.append('}')
     return '\n'.join(lines) + '\n'
-
-
-def main():
-    p = argparse.ArgumentParser(description=__doc__)
-    p.add_argument('--manifest', type=Path, default=Path('data/interim/program_graphs/graph_manifest.jsonl'))
-    p.add_argument('--output-dir', type=Path, default=Path('outputs/figures/program_graphs'))
-    p.add_argument('--count', type=int, default=3)
-    p.add_argument('--max-nodes', type=int, default=35)
-    p.add_argument('--render', action='store_true', help='Render DOT to SVG and PNG if dot is installed')
-    args = p.parse_args()
-    if args.count < 1 or args.max_nodes < 1:
-        p.error('Limits must be positive')
-    records = [json.loads(line) for line in args.manifest.read_text(encoding='utf-8').splitlines() if line.strip()]
-    candidates = []
-    for row in records:
-        graph = json.loads(Path(row['graph_path']).read_text(encoding='utf-8'))
-        relations = {e['type'] for e in graph['edges']}
-        coverage = len(relations & {'PARAM_OF', 'USED_AT', 'ASSIGNED_FROM'})
-        candidates.append((-coverage, len(graph['nodes']), row['sample_id'], row, graph))
-    candidates.sort(key=lambda x: x[:3])
-    args.output_dir.mkdir(parents=True, exist_ok=True)
-    if args.render and not shutil.which('dot'):
-        p.error('Graphviz dot not installed; omit --render to generate DOT only')
-    if not candidates:
-        p.error('No graphs found')
-    for index, (_, _, _, row, graph) in enumerate(candidates[:args.count], 1):
-        name = f'{index:02d}_{row["sample_id"][:12]}'
-        path = args.output_dir / f'{name}.dot'
-        title = f'{row["function_qname"]}::{row["symbol_name"]}'
-        path.write_text(to_dot(graph, title, args.max_nodes), encoding='utf-8')
-        print(path)
-        if args.render:
-            for fmt in ('svg', 'png'):
-                output = path.with_suffix('.' + fmt)
-                subprocess.run(['dot', f'-T{fmt}', str(path), '-o', str(output)], check=True)
-                print(output)
-
-
-if __name__ == '__main__':
-    main()

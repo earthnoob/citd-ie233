@@ -1,0 +1,149 @@
+{
+  "schema_version": 1,
+  "target_node_id": 1,
+  "nodes": [
+    {
+      "id": 0,
+      "kind": "function",
+      "syntax_type": "FunctionDef",
+      "name": "_null_terminate_str",
+      "token": "_null_terminate_str"
+    },
+    {
+      "id": 1,
+      "kind": "parameter",
+      "syntax_type": "Symbol",
+      "name": "s",
+      "token": "s"
+    },
+    {
+      "id": 2,
+      "kind": "syntax",
+      "syntax_type": "Param",
+      "name": "s",
+      "token": "s"
+    },
+    {
+      "id": 3,
+      "kind": "syntax",
+      "syntax_type": "SimpleStatementLine",
+      "name": "",
+      "token": ""
+    },
+    {
+      "id": 4,
+      "kind": "syntax",
+      "syntax_type": "AugAssign",
+      "name": "",
+      "token": "AddAssign"
+    },
+    {
+      "id": 5,
+      "kind": "occurrence",
+      "syntax_type": "Name",
+      "name": "s",
+      "token": "s"
+    },
+    {
+      "id": 6,
+      "kind": "expression",
+      "syntax_type": "SimpleString",
+      "name": "",
+      "token": ""
+    },
+    {
+      "id": 7,
+      "kind": "syntax",
+      "syntax_type": "SimpleStatementLine",
+      "name": "",
+      "token": ""
+    },
+    {
+      "id": 8,
+      "kind": "syntax",
+      "syntax_type": "Return",
+      "name": "",
+      "token": ""
+    },
+    {
+      "id": 9,
+      "kind": "occurrence",
+      "syntax_type": "Name",
+      "name": "s",
+      "token": "s"
+    }
+  ],
+  "edges": [
+    {
+      "source": 0,
+      "target": 2,
+      "type": "SYNTAX_CHILD"
+    },
+    {
+      "source": 1,
+      "target": 2,
+      "type": "DECLARES"
+    },
+    {
+      "source": 1,
+      "target": 0,
+      "type": "PARAM_OF"
+    },
+    {
+      "source": 0,
+      "target": 3,
+      "type": "SYNTAX_CHILD"
+    },
+    {
+      "source": 3,
+      "target": 4,
+      "type": "SYNTAX_CHILD"
+    },
+    {
+      "source": 4,
+      "target": 5,
+      "type": "SYNTAX_CHILD"
+    },
+    {
+      "source": 1,
+      "target": 5,
+      "type": "WRITTEN_AT"
+    },
+    {
+      "source": 4,
+      "target": 6,
+      "type": "SYNTAX_CHILD"
+    },
+    {
+      "source": 0,
+      "target": 7,
+      "type": "SYNTAX_CHILD"
+    },
+    {
+      "source": 7,
+      "target": 8,
+      "type": "SYNTAX_CHILD"
+    },
+    {
+      "source": 8,
+      "target": 9,
+      "type": "SYNTAX_CHILD"
+    },
+    {
+      "source": 1,
+      "target": 9,
+      "type": "USED_AT"
+    },
+    {
+      "source": 6,
+      "target": 1,
+      "type": "ASSIGNED_FROM"
+    },
+    {
+      "source": 1,
+      "target": 5,
+      "type": "USED_AT"
+    }
+  ],
+  "extraction_notes": {}
+}

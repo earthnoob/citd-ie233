@@ -18,15 +18,13 @@ from urllib.parse import quote
 from urllib.request import urlopen
 import zlib
 
-from src.data.audit_parameter_alignment import basic_type, identifier_key, function_arguments
+from .parameters import CLASSES, basic_type, identifier_key, function_arguments
 
-CLASSES = ('bool','bytes','dict','float','int','str')
 ARCHIVE = Path('data/raw/ManyTypes4PyDataset-v0.7.tar.gz')
-PILOT = Path('data/interim/masking/input_manifest.jsonl')
 SPEC = Path('data/raw/ManyTypes4PyDataset-v0.7/ManyTypes4PyDataset.spec')
-RUN = Path('data/large_scale/v1')
+RUN = Path('data/large_scale/standalone')
 MAX_SOURCE_BYTES = 512*1024
-VERSION = 'complete-six-v1'
+VERSION = 'complete-six-standalone-v1'
 
 
 def digest(data):
@@ -54,8 +52,7 @@ def connect(run):
     CREATE TABLE IF NOT EXISTS samples(sample_id TEXT PRIMARY KEY, job_id TEXT NOT NULL REFERENCES jobs(id), repo_id TEXT, source_sha256 TEXT, function TEXT, target TEXT, label TEXT, graph BLOB, doc TEXT, snippet TEXT, num_nodes INT,num_edges INT, scope TEXT, graph_sha256 TEXT);
     CREATE INDEX IF NOT EXISTS sample_job ON samples(job_id);
     CREATE UNIQUE INDEX IF NOT EXISTS unique_source_target ON samples(source_sha256,function,target);
-    CREATE TABLE IF NOT EXISTS pilot_hash(hash TEXT PRIMARY KEY);
-    CREATE TABLE IF NOT EXISTS pilot_repo(repo TEXT PRIMARY KEY);''')
+''')
     try:
         with db:
             yield db
@@ -113,28 +110,21 @@ def spec_index(path):
     return result
 
 
-def preflight(run=RUN, archive=ARCHIVE, pilot=PILOT, spec=SPEC):
+def preflight(run=RUN, archive=ARCHIVE, spec=SPEC):
     """Build file work index once. Raw count is an upper bound, not aligned data."""
-    run,archive,pilot,spec=map(Path,(run,archive,pilot,spec))
-    if not pilot.is_file(): raise FileNotFoundError('Keep the original 500-sample pilot input_manifest.jsonl for exclusion.')
+    run, archive, spec = map(Path, (run, archive, spec))
     # archive hash streaming to avoid loading huge archive.
     h=hashlib.sha256()
     with archive.open('rb') as f:
         for block in iter(lambda:f.read(1024*1024),b''): h.update(block)
-    identity=dumps({'version':VERSION,'archive_sha256':h.hexdigest(),'pilot_sha256':digest(pilot.read_bytes()),'spec_sha256':digest(spec.read_bytes()),'classes':CLASSES,'max_source_bytes':MAX_SOURCE_BYTES,'max_nodes':2000})
+    identity=dumps({'version':VERSION,'archive_sha256':h.hexdigest(),'spec_sha256':digest(spec.read_bytes()),'classes':CLASSES,'max_source_bytes':MAX_SOURCE_BYTES,'max_nodes':2000})
     with connect(run) as db:
         old=db.execute("SELECT value FROM meta WHERE key='identity'").fetchone()
         if old and old[0]!=identity: raise ValueError('Run inputs changed; choose a NEW run directory.')
         if db.execute("SELECT 1 FROM meta WHERE key='indexed'").fetchone():
             return json.loads((run/'preflight.json').read_text())
         if db.execute('SELECT count(*) FROM samples').fetchone()[0]: raise ValueError('Cannot re-index nonempty corpus.')
-        db.execute("INSERT OR REPLACE INTO meta VALUES('identity',?)",(identity,)); db.execute('DELETE FROM jobs'); db.execute('DELETE FROM pilot_hash'); db.execute('DELETE FROM pilot_repo')
-        old_repos=set(); old_hashes=set()
-        for line in pilot.read_text(encoding='utf-8').splitlines():
-            if line.strip():
-                r=json.loads(line); old_repos.add(r['repo_id'].casefold()); old_hashes.add(r['source_sha256'])
-        if not old_repos or not old_hashes: raise ValueError('Pilot manifest is empty')
-        db.executemany('INSERT INTO pilot_repo VALUES(?)',[(x,) for x in old_repos]); db.executemany('INSERT INTO pilot_hash VALUES(?)',[(x,) for x in old_hashes]); db.commit()
+        db.execute("INSERT OR REPLACE INTO meta VALUES('identity',?)",(identity,)); db.execute('DELETE FROM jobs')
         commits=spec_index(spec); stats=Counter(); raw=Counter(); all_types=Counter(); scope=Counter(); examples=[]; repos=set()
         with tarfile.open(archive,'r|gz') as tar:
             for member in tar:
@@ -152,7 +142,6 @@ def preflight(run=RUN, archive=ARCHIVE, pilot=PILOT, spec=SPEC):
                             params=fn.get('params',{})
                             if isinstance(params,dict):
                                 all_types.update(v.strip() for v in params.values() if isinstance(v,str) and v.strip())
-                    if repo.casefold() in old_repos: stats['pilot_repos_excluded']+=1; continue
                     commit=commits.get(repo.casefold())
                     if commit is None: stats['missing_commit']+=1; continue
                     for path,rec in record.get('src_files',{}).items():
@@ -173,7 +162,7 @@ def preflight(run=RUN, archive=ARCHIVE, pilot=PILOT, spec=SPEC):
         import csv
         with (run/'complete_raw_parameter_types.csv').open('w',encoding='utf-8',newline='') as f:
             w=csv.writer(f); w.writerow(['raw_type','count']); w.writerows(all_types.most_common())
-        summary={**dict(stats),'raw_parameter_labels_recognized':sum(all_types.values()),'unique_raw_types':len(all_types),'candidate_labels_upper_bound':sum(raw.values()),'candidate_labels':dict(raw),'scope_counts':dict(scope),'candidate_repos':len(repos),'pilot_repos_excluded_count':len(old_repos),'examples':examples,'policy':json.loads(identity)}
+        summary={**dict(stats),'raw_parameter_labels_recognized':sum(all_types.values()),'unique_raw_types':len(all_types),'candidate_labels_upper_bound':sum(raw.values()),'candidate_labels':dict(raw),'scope_counts':dict(scope),'candidate_repos':len(repos),'examples':examples,'policy':json.loads(identity)}
         atomic_json(run/'preflight.json',summary)
         db.execute("INSERT OR REPLACE INTO meta VALUES('indexed','1')"); db.commit()
     return summary
@@ -210,7 +199,6 @@ def aligned(source, funcs, stats):
 
 
 def recover(repo,commit,path):
-    # Same pinned raw source cache as the pilot, but bound file size.
     if not re.fullmatch(r'[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+',repo) or any(p in {'.','..'} for p in repo.split('/')): raise ValueError('Invalid repo')
     if not re.fullmatch(r'[0-9a-fA-F]{40}',commit) or not path.startswith(f'repos/{repo}/'): raise ValueError('Invalid source identity')
     rel=PurePosixPath(path.removeprefix(f'repos/{repo}/'))
@@ -284,7 +272,7 @@ def _stop_signals():
             signal.signal(sig, old)
 
 
-def _write_results(db, items, pilot_hashes):
+def _write_results(db, items):
     """Commit completed jobs independently; canonicalize exact duplicates.
 
     A unique graph key stays (source_sha256, function, target). For identical
@@ -297,9 +285,6 @@ def _write_results(db, items, pilot_hashes):
     statuses = Counter()
     with db:
         for jid, status, rows, detail in items:
-            if rows and rows[0][3] in pilot_hashes:
-                status = 'pilot_duplicate'
-                rows = []
             priority = None
             for row in rows:
                 inserted = db.execute(
@@ -346,7 +331,7 @@ def _write_results(db, items, pilot_hashes):
     return added, statuses
 
 
-def _run_queue(db, starting_n, pilot_hashes, *, goal, workers, max_jobs,
+def _run_queue(db, starting_n, *, goal, workers, max_jobs,
                in_flight, commit_files, commit_seconds, job_timeout,
                log_seconds, max_timeouts, stopped, worker_fn):
     """Bounded continuous scheduler. At most workers tasks actually submitted.
@@ -392,7 +377,7 @@ def _run_queue(db, starting_n, pilot_hashes, *, goal, workers, max_jobs,
         while staged and (force or len(staged) >= commit_files or time.monotonic() - stage_start >= commit_seconds):
             size = min(commit_files, len(staged))
             chunk = staged[:size]
-            added, counts = _write_results(db, chunk, pilot_hashes)
+            added, counts = _write_results(db, chunk)
             n += added
             processed += size
             statuses.update(counts)
@@ -574,7 +559,7 @@ def collect(run=RUN, goal=60000, workers=4, max_jobs=0, retry=False, *,
             in_flight=None, commit_files=None, commit_seconds=2.0,
             job_timeout=180.0, log_seconds=10.0, cache_mib=256,
             max_timeouts=3, worker_fn=None):
-    """Resume the same v1 database; no schema or graph policy changes."""
+    """Resume a collection created by the standalone preflight."""
     if not 1 <= workers <= 32 or goal < 1 or max_jobs < 0:
         raise ValueError('Invalid limits: workers must be 1..32')
     if in_flight is None:
@@ -595,17 +580,19 @@ def collect(run=RUN, goal=60000, workers=4, max_jobs=0, retry=False, *,
             raise ValueError('Run preflight first')
         if (Path(run)/'frozen.json').exists():
             raise ValueError('Corpus is frozen; choose new run to change data')
+        identity = db.execute("SELECT value FROM meta WHERE key='identity'").fetchone()
+        if identity is None or json.loads(identity[0]).get('version') != VERSION:
+            raise ValueError('Different collection protocol. Start a fresh run directory.')
         db.execute(f'PRAGMA cache_size={-1024*cache_mib}')
         db.execute('PRAGMA synchronous=FULL')  # do not trade durability for speed
         if retry:
             db.execute("UPDATE jobs SET status='pending' WHERE status IN ('retry','blocked')")
             db.commit()
-        pilot_hashes = {x[0] for x in db.execute('SELECT hash FROM pilot_hash')}
         starting_n = db.execute('SELECT count(*) FROM samples').fetchone()[0]
-        print(f'Collector v1 scheduler v3: workers={workers} window={in_flight} commit_files={commit_files} '
+        print(f'Collector: workers={workers} window={in_flight} commit_files={commit_files} '
               f'commit_seconds={commit_seconds} job_timeout={job_timeout}s cache={cache_mib}MiB '
               f'initial_graphs={starting_n}', flush=True)
-        n, session = _run_queue(db, starting_n, pilot_hashes, goal=goal, workers=workers,
+        n, session = _run_queue(db, starting_n, goal=goal, workers=workers,
                                 max_jobs=max_jobs, in_flight=in_flight, commit_files=commit_files,
                                 commit_seconds=commit_seconds, job_timeout=job_timeout,
                                 log_seconds=log_seconds, max_timeouts=max_timeouts,
@@ -624,8 +611,10 @@ def collect(run=RUN, goal=60000, workers=4, max_jobs=0, retry=False, *,
 
 def main():
     p=argparse.ArgumentParser()
-    p.add_argument('action',choices=['preflight','collect','summary'])
+    p.add_argument('action',choices=['preflight','collect','summary','freeze'])
     p.add_argument('--run',type=Path,default=RUN)
+    p.add_argument('--archive', type=Path, default=ARCHIVE)
+    p.add_argument('--spec', type=Path, default=SPEC)
     p.add_argument('--goal',type=int,default=60000)
     p.add_argument('--workers',type=int,default=4)
     p.add_argument('--max-jobs',type=int,default=0)
@@ -644,7 +633,11 @@ def main():
     with (a.run/'collection.lock').open('a') as lock:
         fcntl.flock(lock,fcntl.LOCK_EX|fcntl.LOCK_NB)
         if a.action=='preflight':
-            print(json.dumps(preflight(a.run),indent=2))
+            print(json.dumps(preflight(a.run, a.archive, a.spec), indent=2))
+        elif a.action == 'freeze':
+            from .dataset import freeze
+            frozen, _ = freeze(a.run)
+            print(json.dumps(frozen, indent=2))
         elif a.action=='collect':
             window=a.in_flight if a.in_flight is not None else min(4*a.workers,128)
             commit_files=a.commit_files if a.commit_files is not None else min(16,window)

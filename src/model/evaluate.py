@@ -1,53 +1,11 @@
 """Reusable, held-out evaluation helpers for IE233 Notebook 03."""
-from collections import Counter
-import hashlib
-import json
 from pathlib import Path
 
-import numpy as np
 import pandas as pd
 import torch
 from sklearn.metrics import confusion_matrix, precision_recall_fscore_support
 
-from .prepare import fit_vocab, words
-from .train import TypeClassifier, encode_sample, predict, scores
-
-
-def restore_partition(root, records, config, vocab, split_df):
-    """Recover EXACT saved split; do not generate a new split or fit on test."""
-    root = Path(root)
-    for rel, expected in config['manifest_sha256'].items():
-        if hashlib.sha256((root / rel).read_bytes()).hexdigest() != expected:
-            raise ValueError(f'Manifest changed since training: {rel}')
-    classes = config['classes']
-    class_id = config['class_id']
-    if class_id != {c: i for i, c in enumerate(classes)}:
-        raise ValueError('Invalid saved class mapping')
-    if split_df['sample_id'].duplicated().any():
-        raise ValueError('Duplicate sample ID in saved split')
-    eligible = {r['sample_id']: r for r in records if r['label'] in classes}
-    if set(split_df['sample_id']) != set(eligible):
-        raise ValueError('Saved split and eligible samples differ')
-    if set(split_df['split']) != {'train', 'val', 'test'}:
-        raise ValueError('Missing or unexpected split name')
-    partition = {k: [] for k in ('train', 'val', 'test')}
-    for row in split_df.itertuples(index=False):
-        r = eligible[row.sample_id]
-        if (row.repo_id != r['repo_id'] or row.label != r['label']
-                or int(row.class_id) != class_id[r['label']]
-                or bool(row.doc_retained) != bool(r['doc'])):
-            raise ValueError(f'Saved split metadata mismatch: {row.sample_id}')
-        partition[row.split].append(r)
-    for a, b in [('train','val'), ('train','test'), ('val','test')]:
-        for key in ('repo_id','source_sha256'):
-            if {r[key] for r in partition[a]} & {r[key] for r in partition[b]}:
-                raise ValueError(f'Cross-split overlap: {key}, {a}, {b}')
-    for name, rs in partition.items():
-        if set(r['label'] for r in rs) != set(classes):
-            raise ValueError(f'Class coverage changed: {name}')
-    if fit_vocab(partition['train']) != vocab:
-        raise ValueError('Saved train vocabulary no longer reproducible')
-    return partition
+from .train import TypeClassifier, encode_sample, scores
 
 
 def restore_model(variant, vocab, config, checkpoint_dir, device):
@@ -57,26 +15,6 @@ def restore_model(variant, vocab, config, checkpoint_dir, device):
                        map_location='cpu', weights_only=True)
     model.load_state_dict(state, strict=True)
     return model.eval()
-
-
-def evaluate_partition(records, train_records, vocab, config, checkpoint_dir, device):
-    from torch_geometric.loader import DataLoader
-    classes = config['classes']
-    class_id = config['class_id']
-    data = [encode_sample(r, vocab, class_id) for r in records]
-    loader = DataLoader(data, batch_size=config['batch_size'], shuffle=False)
-    y = torch.tensor([class_id[r['label']] for r in records], dtype=torch.long)
-    counts = Counter(r['label'] for r in train_records)
-    # Same frequency-ranking convention as Notebook 02.
-    logits = {'Majority': torch.tensor([counts[c] for c in classes], dtype=torch.float32).repeat(len(y), 1)}
-    for variant in config['models']:
-        model = restore_model(variant, vocab, config, checkpoint_dir, device)
-        out, got_y = predict(model, loader, device)
-        if not torch.equal(got_y, y) or out.shape != (len(y), len(classes)) or not torch.isfinite(out).all():
-            raise ValueError(f'Unexpected predictions: {variant}')
-        logits[variant] = out
-        del model
-    return logits, y
 
 
 def summarize_predictions(logits, y, classes):
@@ -94,29 +32,6 @@ def summarize_predictions(logits, y, classes):
                           'recall':float(recall[i]),'f1':float(f1[i]),'support':int(support[i])}
                          for i,c in enumerate(classes))
     return pd.DataFrame(overall), pd.DataFrame(per_class), matrices
-
-
-def prediction_rows(logits, records, classes, vocab):
-    rows = []
-    for model, out in logits.items():
-        ranking = out.argsort(dim=1, descending=True)
-        prob = out.softmax(dim=1) if model != 'Majority' else out / out.sum(1,keepdim=True)
-        for i,r in enumerate(records):
-            g = r['graph']
-            t = g['target_node_id']
-            target_words = words(r['target'])
-            rows.append({'sample_id':r['sample_id'], 'repo_id':r['repo_id'],
-                         'function':r['function'],'target':r['target'],
-                         'label':r['label'], 'model':model,
-                         'prediction':classes[int(ranking[i,0])],
-                         'top5':'|'.join(classes[int(j)] for j in ranking[i,:5]),
-                         'score':float(prob[i,ranking[i,0]]),
-                         'correct':classes[int(ranking[i,0])] == r['label'],
-                         'doc_retained':bool(r['doc']),
-                         'target_name_all_oov':bool(target_words) and all(w not in vocab['name'] for w in target_words),
-                         'target_read_occurrences':sum(e['type']=='USED_AT' and e['source']==t for e in g['edges']),
-                         'nodes':len(g['nodes']), 'edges':len(g['edges'])})
-    return pd.DataFrame(rows)
 
 
 def paired_outcomes(predictions, left, right):

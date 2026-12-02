@@ -1,0 +1,5 @@
+left,right,both_correct,left_only,right_only,both_wrong
+B0_name,B0_doc,10128,708,729,2477
+B0_name,B2_semantic,10175,661,1546,1660
+B0_doc,B2_semantic,10231,626,1490,1695
+B1_syntax,B2_semantic,10612,577,1109,1744

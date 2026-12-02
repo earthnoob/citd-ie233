@@ -1,112 +1,74 @@
-# IE233 — Large-scale type prediction (v1)
+# Hướng dẫn chạy thí nghiệm large-scale
 
-## 1. Mục tiêu và quyết định thiết kế
-
-Đây là **bộ mở rộng**, không thay thế các notebook/module pilot. Giữ `src/model/train.py::TypeClassifier`, `src/model/prepare.py::{words,pad_tokens,edge_pairs,grouped_split,safe_docstring}`, `src/model/evaluate.py::{restore_model,summarize_predictions,paired_outcomes,demo_predict}`, phần tạo node/edge `ProgramGraphBuilder`. Mở rộng selector sang method trực tiếp trong class (kể cả class lồng theo đường dẫn chính xác). Không phân tích nested function, dynamic dispatch hay interprocedural flow. Không đổi embedding, hidden dimension, số bước message passing, dropout, weighted loss hay optimizer. Cả sáu loại edge và bảy nhóm node giữ nguyên. GatedGraphConv không học trọng số riêng theo loại edge; B1 và B2 khác tập kết nối.
-
-**Dataset:** ManyTypes4Py v0.7 `processed_projects_complete` duy nhất, sáu lớp cố định `bool, bytes, dict, float, int, str`. Không trộn clean/complete. Nhãn phải là annotation tường minh trên source gốc tại đúng commit, khớp đầy đủ signature và raw identifier. Không sử dụng annotation suy ra từ source khác, không gộp generic hay tự sinh mẫu. Complete không có bảo đảm type-checked như clean. Một mẫu = một tham số đích, không phải một file/hàm/repository duy nhất. Loại trùng chính xác theo (hash source, qualified function, target). Giới hạn 512 KiB/file, 2.000 node/graph; giữ log trường hợp bị loại. Graph JSON không chứa nhãn; docstring đã lọc bằng hàm cũ, không chứng minh tuyệt đối chống leakage.
-
-**Mục tiêu 60.000 graph hợp lệ**; tối thiểu 50.001 mới được phép chuyển sang huấn luyện large-scale. Chưa xác nhận được số ứng viên thực tế của complete: phải chạy preflight và smoke. Nếu không đạt, dừng và báo số liệu; không nhân bản mẫu để đạt ngưỡng. Tùy số lượng thu hồi, có thể thiết kế protocol riêng với nhãn mở rộng, nhưng không trộn kết quả với fixed-six protocol.
-
-Loại toàn bộ repo và hash source từng xuất hiện trong pilot 500 khỏi corpus mới; giữ nguyên pilot. Chia repository/hash thành train/val/test xấp xỉ 70/15/15; tất cả lớp ở mọi split; val và test mỗi lớp >=20. Không bảo đảm near-clone hoàn toàn độc lập. Split cố định cho mọi budget. 60k tổng tương đương khoảng 42k train / 9k val / 9k test, không phải 60k train. Muốn >50k **train** cần khoảng 75k tổng và điều chỉnh GOAL trước khi freeze.
-
-## 2. Cài đặt
-
-Tại repository `citd-ie233`, giữ nguyên dữ liệu và outputs hiện có. Có thể dùng một branch mới:
+Cài môi trường theo [README](../README.md) và chạy các lệnh dưới từ thư mục gốc của repo. Python 3.12, PyTorch 2.11.0 và PyG 2.8.1 là cấu hình CPU dùng cho demo. Lần huấn luyện gốc dùng PyTorch 2.11.0+cu128. Nếu có GPU NVIDIA và driver tương thích, thay bước cài PyTorch CPU bằng lệnh dưới rồi cài cùng `requirements-notebook.txt`. Bộ thu thập dùng khóa tệp POSIX và hỗ trợ Linux/WSL2.
 
 ```bash
-git status --short
-git switch -c feat/large-scale-experiment
-unzip -n ~/Downloads/IE233_Large_Scale_Experiment.zip
-source .venv/bin/activate
-python -m unittest discover -s tests -p 'test_large_scale.py' -v
+python -m pip install "torch==2.11.0+cu128" --extra-index-url https://download.pytorch.org/whl/cu128
 ```
 
-Bundle bổ sung `src/scale`, ba notebook `*_large_*`, test và tài liệu này; **cần có các module cũ** từ ba bundle trước. Không cần cài package mới nếu Notebook 01–03 đã chạy với CUDA. Graphviz tùy chọn (chỉ để xuất PNG, DOT vẫn có khi không cài). Chạy notebook bằng kernel venv đã dùng. Không commit `data/large_scale/`, `outputs/large_scale/`, raw source/cache, file tensor và checkpoint dung lượng lớn. Có thể thêm hai đường dẫn này vào `.gitignore` nếu chưa được ignore.
+## 1. Demo ngay sau khi clone
 
-## 3. Notebook 01: thu thập theo từng chặng
+`python -m src.scale.demo` chạy B2 trên CPU. Ba notebook mặc định dùng `IE233_MODE=sample`. Notebook 01 đọc dữ liệu mẫu, Notebook 02 mở checkpoint và lịch sử huấn luyện, Notebook 03 đọc kết quả test đã lưu và dự đoán một hàm mới. Dữ liệu mẫu nằm tại `data/sample/`.
 
-1. Lần đầu giữ `RUN_COLLECTION=False`, chạy all để chạy tests và preflight. Preflight đọc archive và tạo `data/large_scale/v1/corpus.sqlite`, không tải source. Xem `candidate_labels_upper_bound`, `candidate_repos`, `scope_counts`, `examples`. Số upper bound là ứng viên metadata trước đối chiếu, không phải graph. Nếu <50.001, chính sách này không đủ: dừng trước full collection và gửi output.
-2. Đặt `RUN_COLLECTION=True`, `MAX_JOBS=300`, `GOAL=60000`, `WORKERS=4`, `FREEZE_DATA=False`; chạy cell thu thập. Xem `collection_summary.json`, bảng lỗi, `last_session.valid_samples_per_second`. Đánh giá tỷ lệ thu hồi, nguồn/method và kích thước ổ đĩa bằng `du -sh data/large_scale/v1 data/raw/recovered_sources`. Chỉ tăng worker sau khi đo thực tế. Các request GitHub raw được giới hạn theo số worker; 403/429 dừng sau batch. Không lách giới hạn. Lỗi tạm thời được lưu `retry`/`blocked`; chỉ bật `RETRY_TRANSIENT=True` sau khi xác nhận có thể tiếp tục.
-3. Nếu smoke ổn, `MAX_JOBS=0` và chạy cell thu thập đến mục tiêu hoặc hết ứng viên. Được phép dừng và chạy tiếp cùng `RUN`; SQLite commit theo file, source cache theo commit. Nếu dừng đột ngột, batch chưa commit sẽ được xử lý lại. Không chạy hai collector đồng thời. Nếu muốn chạy qua terminal, lệnh tương đương:
+| Thành phần | Xuất xứ và cách kiểm tra |
+|---|---|
+| `samples.json`, `graphs/` | Ba graph và đoạn mã đã che kiểu do pipeline xuất từ tập train. Mỗi bản ghi giữ sample ID, repo, tên hàm đầy đủ, tham số đích, nhãn và hash. Tên hàm trong snippet chỉ chứa phần định nghĩa của hàm hoặc method. |
+| `model/B2_semantic.pt`, `model/vocab.json`, `model/run_config.json` | Trọng số B2, bộ mã hóa fit trên train và cấu hình gốc của `full_seed42`. Checkpoint là state dict được nạp trên CPU với `weights_only=True`. |
+| `results/` | Bản sao số liệu chính thức, đường huấn luyện, validation, lỗi theo lớp, ví dụ định tính và dự đoán tham chiếu. Khi dùng mẫu, các notebook chỉ đọc thư mục này. |
+| `sha256.json` | Checksum của từng tệp mẫu. Bộ test còn dựng lại ba graph từ mã đã che kiểu và so sánh sáu xác suất của demo với đầu ra tham chiếu ở sai số tuyệt đối 0,00001. |
+
+Có thể thực thi cả ba notebook từ terminal và lưu bản đã chạy vào thư mục riêng.
 
 ```bash
-python -m src.scale.collect preflight
-python -m src.scale.collect collect --goal 60000 --workers 4 --max-jobs 300
-python -m src.scale.collect collect --goal 60000 --workers 4
-python -m src.scale.collect summary
+mkdir -p outputs/notebook-check
+python -m nbconvert --to notebook --execute --ExecutePreprocessor.kernel_name=python3 \
+  --ExecutePreprocessor.timeout=300 --output-dir="$PWD/outputs/notebook-check" \
+  src/01_large_data_graph.ipynb src/02_large_model_training.ipynb src/03_large_evaluation.ipynb
 ```
 
-4. Sau khi đạt >=50.001 và đủ support, `RUN_COLLECTION=False`, `FREEZE_DATA=True`, `RUN_GRAPH_EDA=True`; chạy cell freeze và phân tích. Sau freeze, không collect thêm vào run này. Khi cần thay đổi corpus, dùng run mới và cùng protocol hoặc ghi rõ protocol mới. `EXPORT_JSONL=True` là tùy chọn, xuất toàn bộ graph JSONL.gz và labels.csv riêng để nộp/kiểm tra. Không cần export để train.
+## 2. Dùng corpus đã đóng băng, bỏ qua toàn bộ fetch
 
-Đường dẫn archive/spec/pilot mặc định tương ứng pipeline đã chạy:
+Chép một snapshot nhất quán của `corpus.sqlite`, `frozen.json` và `split.csv` vào **cùng thư mục**. Sao lưu sau khi collector đã dừng và DB đã đóng, hoặc dùng chức năng backup của SQLite để gộp cả các giao dịch trong WAL. Riêng `frozen_summary.json`, các bảng metrics hoặc các tensor `packed_train/` chưa đủ để khôi phục đồ thị của toàn bộ corpus.
 
-```
-data/raw/ManyTypes4PyDataset-v0.7.tar.gz
-data/raw/ManyTypes4PyDataset-v0.7/ManyTypes4PyDataset.spec
-data/interim/masking/input_manifest.jsonl
-```
-
-Preflight đóng băng hash archive/spec/pilot. Giữ nguyên các file này. Các data đã chạy thành công ở 500 mẫu không bị ghi đè. Corpus SQLite chứa graph JSON nén, doc đã lọc, snippet đã mask phục vụ phân tích (không dùng snippet làm feature), label và metadata. Giữ DB + backup sau khi dừng collector. Không copy riêng DB đang có writer/WAL đang chạy. Không chia sẻ raw source bên ngoài khi chưa xem điều khoản/license của dự án nguồn.
-
-## 4. Notebook 02: thực nghiệm
-
-Mặc định kế hoạch được khóa trước khi test:
-
-| Run | Số mẫu train | Seed | Vai trò |
-|---|---:|---:|---|
-| 500_seed42 | 500 | 42 | Mức dữ liệu nhỏ trên corpus mới |
-| 5000_seed42 | 5.000 | 42 | Mức trung gian |
-| 20000_seed42 | 20.000 | 42 | Mức lớn |
-| full_seed42 | Toàn bộ train | 42 | Thí nghiệm chính |
-| full_seed43 | Toàn bộ train | 43 | Độ biến thiên khi huấn luyện |
-| full_seed44 | Toàn bộ train | 44 | Độ biến thiên khi huấn luyện |
-
-4 neural models + Majority trên mỗi run, tối đa 24 neural trainings theo kế hoạch mặc định. Nếu muốn giảm thời gian, chọn plan nhỏ hơn **trước lần chạy Notebook 02 đầu tiên**, giữ full_seed42, và giữ test chưa mở. Mặc định `RUN_COUNT=1` chỉ chạy run đầu để đo thời gian và xác nhận; tăng dần đến `len(PLAN)` khi ổn định. `RUN_COUNT` không làm đổi plan. Không đổi hyperparameter sau khi đã xem test. Thay plan cần protocol/output mới (giữ freeze nếu chưa test), không âm thầm ghi đè kết quả.
-
-Cùng validation/test cho tất cả budget. Tập train lồng nhau theo lớp; vocab fit chỉ trên train của từng budget, không train vocab trên validation/test. Đường learning curve phản ánh đồng thời lượng dữ liệu, độ phong phú vocab và số update trên mỗi epoch; không phải một thí nghiệm cố định số update. So sánh B0/B1/B2 trong cùng budget/seed mới là đối chứng chính. So sánh pilot 500 với full chỉ là tham khảo vì khác subset, scope và split.
-
-Mỗi experiment giữ `packed_train`, `packed_val` (memory-mapped arrays, không giữ toàn bộ graph objects RAM). Vocab name/kind/syntax/doc giống quy tắc cũ, tensor IDs lưu uint16/int32 trên đĩa rồi đổi sang torch.long khi batch. Cả bốn model dùng chung encoding. `batch_size=32, hidden=96, steps=4, lr=.002, epochs=30, patience=7`. Giữ weighted CE (inverse sqrt train class counts), AdamW, gradient clip và selection bằng validation Macro-F1. Checkpoint resume lưu mỗi epoch gồm optimizer, RNG và best state; chạy lại cùng seed/config/device để tiếp tục. Đổi device/config/code thì dùng experiment mới. GPU seed không bảo đảm bitwise deterministic. Validation reproduction gate kiểm tra sai khác metric; nếu không khớp, kiểm tra môi trường và checkpoint trước test.
-
-## 5. Notebook 03: mở test đúng một giai đoạn
-
-Chỉ bật `RUN_TEST=True` sau khi mọi experiment trong `plan.json` đã hoàn thành. Notebook ghi marker `test_started.json`, kiểm tra frozen corpus, plan, checkpoint/vocab SHA, validation metrics rồi đánh giá. Không dùng test để chọn checkpoint/model/hyperparameter. Nếu lỗi khi đánh giá, sửa lỗi kỹ thuật (không thay mô hình), giữ marker và chạy lại. Nếu muốn làm thí nghiệm cải tiến sau khi đã nhìn test, dành test set mới độc lập.
-
-Kết quả: Top-1/3/5, Macro-F1, per-class P/R/F1, confusion, int/float, paired outcomes, bootstrap chênh lệch Top-1 theo repository, context OOV/doc/usage/module-method, overconfidence, case study, demo. Learning curve cùng test set; mean/std theo ba seed full (không phải 3 test độc lập). Top-5 vẫn ít phân biệt vì chỉ 6 lớp. Không suy diễn nguyên nhân causal từ ví dụ hay chỉ số subgroup. Bootstrap theo repo là CI mô tả; không loại trừ mọi quan hệ giữa repo.
-
-## 6. Cấu trúc và kết quả cần gửi
-
-```
-notebooks/01_large_data_graph.ipynb
-notebooks/02_large_model_training.ipynb
-notebooks/03_large_evaluation.ipynb
-src/scale/collect.py        # index + download + alignment + SQLite resume
-src/scale/qualified.py      # mask & qualified selector; reuse ProgramGraphBuilder
-src/scale/dataset.py        # freeze, split, nested samples, stream vocab, memmap
-src/scale/training.py       # original model, training resume
-src/scale/analysis.py       # streaming graph report + held-out eval
-tests/test_large_scale.py
-data/large_scale/v1/      # corpus, frozen split, optional JSON export
-outputs/large_scale/v1/   # metrics, experiments, evaluation
-```
-
-Ở bước đầu gửi `outputs/large_scale/v1/preflight.json` và `collection_summary.json` (sau smoke), kèm vài dòng lỗi nếu có. Khi hoàn tất, gửi các CSV/JSON/PNG từ output; không gửi `packed_*`, `.pt`, DB hay toàn bộ source. Có thể nén nhẹ bằng:
+Đối với corpus chính thức, fingerprint nội dung là `5ee072ca02a431f655cf4f0be3071c2cbc87f05ae1f07d2a6f4f3dd78d8e0b23` và SHA-256 của `split.csv` là `05bbaed828f6b19adb7004b911156e83a2a345f032ee77a12b284116bc731a7e`. Hàm `load_frozen` kiểm tra lại cả hai và đọc DB ở chế độ chỉ đọc.
 
 ```bash
-zip -r large_scale_metrics.zip outputs/large_scale/v1 \
-  -x '*/packed_*/*' '*.pt' '*.pt.part' '*.bin' '*.npy'
+export IE233_MODE=full
+export IE233_RUN_DIR="$PWD/data/large_scale/official"
+export IE233_OUTPUT_DIR="$PWD/outputs/large_scale/standalone"
+python -c 'import os; from src.scale.dataset import load_frozen; f,_=load_frozen(os.environ["IE233_RUN_DIR"]); print(f["counts"], f["corpus_sha256"])'
+python -m jupyterlab
 ```
 
-## 7. Những gì cần đưa vào báo cáo
+1. **Notebook 01** đọc split và các graph đã lưu. Bảng thống kê và graph minh họa được xuất vào `$IE233_OUTPUT_DIR/data_graph/`.
+2. **Notebook 02** huấn luyện bốn mô hình và tính Majority baseline trên cùng corpus, seed 42. Kết quả mới ở `experiments/full_seed42/` bên trong thư mục output. Có thể tiếp tục lần huấn luyện bị dừng với cùng môi trường, mã, dữ liệu và cấu hình. Dùng thư mục kết quả mới cho thí nghiệm mới. Code kiểm tra hash của các tệp liên quan khi khôi phục.
+3. **Notebook 03** đọc kết quả đánh giá trong thư mục output. Với một lần huấn luyện mới đã chốt, đóng JupyterLab rồi khởi động lại bằng lệnh dưới để cho phép đánh giá test. Biến này phải có trong môi trường của kernel. Mở lại Notebook 03 với kernel mới. Kết quả đi vào `evaluation/full_seed42/`. Lần sau có thể đọc lại các bảng mà không bật biến này. Để xem điểm công bố ban đầu, dùng chế độ mẫu.
 
-- Bảng tất cả 7 node kinds (`function`, `parameter`, `variable`, `occurrence`, `identifier`, `syntax`, `expression`), 6 edge types (`SYNTAX_CHILD`, `DECLARES`, `PARAM_OF`, `USED_AT`, `WRITTEN_AT`, `ASSIGNED_FROM`), và thống kê mọi syntax type thực tế.
-- Long-tail nhãn thô complete (trên function containers nhận diện được), histogram lớp sau lọc, tỷ lệ loại trừ, size graph, connectivity, ví dụ graph lấy từ train.
-- Mô tả nguồn dữ liệu, version, class policy, alignment, single-target masking, exact dedup, grouped split, train-only features.
-- Giữ phương pháp pilot, trình bày learning curves và kết quả đối chứng theo budget/seed, confusion matrix đặc biệt int/float, phân tích ngữ cảnh sử dụng.
-- Hạn chế: complete chưa bảo đảm type-checked, only six classes, scope hạn chế, file/node caps, nguồn không recover được, near-duplicate chưa kiểm soát hoàn toàn, GatedGraphConv không phân biệt relation weights, embedding học từ đầu.
+```bash
+IE233_EVALUATE_TEST=1 python -m jupyterlab
+```
 
-Nguồn dataset: https://zenodo.org/records/5244636 ; https://github.com/saltudelft/many-types-4-py-dataset .
+Các bản ghi huấn luyện cũ có hash mã của commit gốc. Nhánh này lưu snapshot kết quả và hỗ trợ đọc corpus đã đóng băng, còn checkpoint resume của một lần huấn luyện mới đi cùng phiên bản mã của lần đó. Để quay về demo, chạy `unset IE233_MODE IE233_RUN_DIR IE233_OUTPUT_DIR IE233_EVALUATE_TEST` và khởi động kernel/JupyterLab mới.
 
-## 8. Trạng thái kiểm thử của bundle
+## 3. Tự xây một corpus large-scale mới
 
-Đã kiểm tra cú pháp module/cell và schema ba notebook. Test mô phỏng: index, alignment, dedup, split, vocab, storage và checksum. Chưa chạy ManyTypes4Py complete thật, LibCST/PyG tests và huấn luyện CUDA trong container do thiếu archive và dependency. Cần chạy đầy đủ 9 test trên máy bạn; nếu schema complete hoặc CST method khác kỳ vọng, preflight/smoke phải được xem trước full collection. Không có số liệu >50k hoặc kết quả model mới được điền sẵn.
+Bước này chỉ cần khi bạn muốn thu thập corpus riêng. Lấy archive v0.7 đầy đủ và tệp `ManyTypes4PyDataset.spec` của cùng bản phát hành. Collector quét `processed_projects_complete` trong archive, ghép nhãn với annotation của tham số đúng vị trí trong source ở commit chỉ định và che annotation trước khi dựng graph. Đường dẫn mặc định là `data/raw/ManyTypes4PyDataset-v0.7.tar.gz` và `data/raw/ManyTypes4PyDataset-v0.7/ManyTypes4PyDataset.spec`. Có thể truyền đường dẫn khác bằng `--archive` và `--spec` ở lệnh preflight. [ManyTypes4Py v0.7 trên Zenodo](https://zenodo.org/records/5244636) · [ManyTypes4Py và tệp spec](https://github.com/saltudelft/many-types-4-py-dataset)
+
+```bash
+export IE233_MODE=full
+export IE233_RUN_DIR="$PWD/data/large_scale/standalone"
+export IE233_OUTPUT_DIR="$PWD/outputs/large_scale/new-corpus"
+python -m src.scale.collect preflight --run "$IE233_RUN_DIR"
+python -m src.scale.collect collect --run "$IE233_RUN_DIR" --goal 60000 --workers 4 --max-jobs 300
+python -m src.scale.collect summary --run "$IE233_RUN_DIR"
+```
+
+Kiểm tra số ứng viên, số graph hợp lệ và lỗi tải, rồi tiếp tục vào cùng thư mục. Source được cache theo repo/commit. Với lỗi mạng tạm thời, có thể thêm `--retry` sau khi dịch vụ hoạt động trở lại. Giai đoạn đóng băng yêu cầu tối thiểu 50.001 mẫu, đủ sáu nhãn và ít nhất 20 mẫu mỗi lớp trong validation/test. Số mục tiêu 60.000 điều khiển collector, số graph thực thu phụ thuộc nguồn truy cập được.
+
+```bash
+python -m src.scale.collect collect --run "$IE233_RUN_DIR" --goal 60000 --workers 4
+python -m src.scale.collect freeze --run "$IE233_RUN_DIR"
+python -m jupyterlab
+```
+
+Chạy tiếp ba notebook theo mục 2. Quy trình thu thập của nhánh này dùng toàn bộ repo đủ điều kiện trong archive. Corpus mới do đó có thể khác corpus lịch sử, vốn đã loại một số repo/hash từ giai đoạn khảo sát trước đó. Một snapshot có đúng hai hash ở mục 2 mới xác định được bộ dữ liệu chính thức. Các thư mục `data/raw/`, `data/large_scale/`, `outputs/` và checkpoint huấn luyện mới được Git bỏ qua.

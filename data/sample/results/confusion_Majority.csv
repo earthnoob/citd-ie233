@@ -1,0 +1,7 @@
+actual,bool,bytes,dict,float,int,str
+bool,0,0,0,0,0,1182
+bytes,0,0,0,0,0,388
+dict,0,0,0,0,0,425
+float,0,0,0,0,0,533
+int,0,0,0,0,0,2618
+str,0,0,0,0,0,8896

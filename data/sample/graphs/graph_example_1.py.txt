@@ -1,0 +1,4 @@
+@staticmethod
+def _null_terminate_str(s) -> str:
+    s += '\x00'
+    return s

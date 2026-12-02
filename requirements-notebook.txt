@@ -1,7 +1,6 @@
-# Install into the existing project venv; keep the existing pinned requirements.
-libcst
-pandas
-matplotlib
-networkx
-notebook
-ipykernel
+-r requirements-model.txt
+matplotlib==3.10.8
+networkx==3.5
+jupyterlab==4.4.10
+nbconvert==7.16.6
+ipykernel==6.30.1
