@@ -60,7 +60,7 @@ SYNTAX = {
     "SetComp":"Tạo tập hợp bằng biểu thức", "NamedExpr":"Biểu thức gán", "Nonlocal":"Biến ở phạm vi bao ngoài",
 }
 OPERATORS = {
-    "Add":"+", "Subtract":"−", "Multiply":"×", "Divide":"/", "FloorDivide":"//", "Modulo":"%",
+    "Add":"+", "Subtract":"-", "Multiply":"x", "Divide":"/", "FloorDivide":"//", "Modulo":"%",
     "Power":"**", "MatrixMultiply":"@", "BitAnd":"&", "BitOr":"|", "BitXor":"^",
     "LeftShift":"<<", "RightShift":">>", "And":"Và", "Or":"Hoặc", "Not":"Phủ định",
     "Plus":"Dấu cộng", "Minus":"Dấu trừ", "BitInvert":"Đảo bit",
