@@ -6,9 +6,39 @@ Cài môi trường theo [README](../README.md) và chạy các lệnh dưới t
 python -m pip install "torch==2.11.0+cu128" --extra-index-url https://download.pytorch.org/whl/cu128
 ```
 
-## 1. Demo ngay sau khi clone
+## 1. Xuất hình cho báo cáo từ thực nghiệm chính thức
 
-`python -m src.scale.demo` chạy B2 trên CPU. Ba notebook mặc định dùng `IE233_MODE=sample`. Notebook 01 đọc dữ liệu mẫu, Notebook 02 mở checkpoint và lịch sử huấn luyện, Notebook 03 đọc kết quả test đã lưu và dự đoán một hàm mới. Dữ liệu mẫu nằm tại `data/sample/`.
+Cài môi trường và Graphviz theo README, rồi chọn một trong hai nguồn sau. Chạy sổ tay 01 → 02 → 03 trong cùng môi trường.
+
+**Dùng kết quả v1 đã có.** Nếu đã có thư mục `outputs/large_scale/v1/` đầy đủ, chương trình tự tìm ở đó. Nếu còn các gói nén, đặt `v1.zip`, `outputs(3).zip` và `evaluation_results.zip` cạnh nhau trong một thư mục rồi trỏ `IE233_V1_DIR` đến thư mục đó. Có thể dùng thư mục v1 đã giải nén có cả `data_graph/`, `experiments/full_seed42/` và `evaluation/full_seed42/`. Ví dụ chạy trên Linux hoặc WSL:
+
+```bash
+export IE233_MODE=report
+unset IE233_RUN_DIR
+export IE233_V1_DIR="/duong/dan/den/thu_muc_chua_ba_zip"
+python -m jupyterlab
+```
+
+Sổ tay 01 đọc một hàng cho mỗi đồ thị từ `data_graph/graph_metrics.csv`, ghép mã mẫu huấn luyện và xác thực từ `packed_train/ids.json`, `packed_val/ids.json` và mã mẫu kiểm thử từ `test_predictions.csv`. Sau khi sắp xếp, SHA-256 của bảng khôi phục phải trùng với `split.csv` chính thức. Các loại đỉnh và cạnh lấy từ `data_graph/graph_summary.json`. Đồ thị minh họa có cùng mã mẫu, mã băm đồ thị và nhãn với một hàng của tập huấn luyện. Tệp `chuong_4/nguon.json` ghi nguồn đã dùng.
+
+**Đọc trực tiếp dữ liệu sạch.** Giữ `IE233_MODE=report` và đặt `IE233_RUN_DIR` tới thư mục chứa `corpus.sqlite`, `split.csv` và `frozen.json` chính thức như mô tả ở mục 2. Sổ tay 01 kiểm tra mã băm, đọc từng đồ thị đã nén, kiểm tra kích thước và đếm lại loại đỉnh/cạnh. Số liệu trước và sau làm sạch lấy từ `preflight.json` và `collection_summary.json` trong cùng thư mục dữ liệu sạch, hoặc từ `IE233_V1_DIR` khi hai nhật ký ở nơi khác. Khởi động lại Jupyter sau khi đổi biến môi trường.
+
+Hai cách đều xuất vào `outputs/large_scale/v2/`. Chế độ báo cáo báo lỗi nếu thiếu đầu vào, không tự chuyển sang ba đồ thị mẫu. Sổ tay 02 và 03 đọc kết quả chính thức và trọng số B2 mà không huấn luyện lại.
+
+| Phần | Đầu ra chính | Cách đọc |
+|---|---|---|
+| Chương 2 · Dữ liệu và khám phá | `chuong_2/lam_sach`, `phan_bo_nhan`, các bảng CSV | Bắt đầu bằng ManyTypes4Py v0.7 và đơn vị một tham số đích. Sau bước đối chiếu và làm sạch, trình bày cách chia tập, số lượng sáu nhãn và tỷ lệ từng kiểu trong mỗi tập. |
+| Chương 4 · Biểu diễn đồ thị | `chuong_4/dac_diem_tung_tap.csv`, `kich_thuoc_do_thi`, `loai_dinh_canh`, `hai_phia_pham_vi_nhan`, `do_thi_chuong_trinh`, `do_thi_con` | Đối chiếu ba tập, giải thích đỉnh/cạnh, dùng bảng đỉnh/cạnh và mã Python đã che kiểu cho cùng ví dụ. Đồ thị hai phía tổng hợp số tham số theo phạm vi khai báo và kiểu. GGNN học trên đồ thị chương trình của từng tham số. |
+| Chương 5 · Thực nghiệm và đánh giá | `chuong_5/qua_trinh_huan_luyen`, `so_sanh_mo_hinh`, `f1_tung_kieu`, `ma_tran_nham_lan_B2`, `du_doan_vi_du` | Đọc hạng nhất, năm hạng đầu và F1 trung bình trên cùng tập kiểm thử. Minh họa bằng dự đoán mới và một trường hợp sai đã lưu, rồi phân tích lỗi hai chiều giữa `int` và `float`. |
+
+**Đối chiếu số liệu làm sạch.** Nhật ký `preflight.json` cho số lượt ghi nhãn kiểu không rỗng, số cách ghi kiểu và cận trên số ứng viên thuộc sáu kiểu. Từ `collection_summary.json`, lấy số tham số đã khớp, trừ số mẫu lỗi khi trích xuất và số mẫu trùng rồi đối chiếu với tổng đồ thị trong `frozen_summary.json`. Sổ tay 01 hiển thị các số liệu đọc được và lưu bảng vào `chuong_2/lam_sach.csv`. Chênh lệch từ số ứng viên đến số đã khớp gồm nhiều nguyên nhân như khả năng lấy đúng tệp và khớp chữ ký hàm. Các bộ đếm lỗi theo tệp, hàm và tham số dùng đơn vị khác nhau. Số liệu này thuộc lần thu thập lịch sử. Tự thu thập lại theo mục 3 có thể cho số khác.
+
+**Gợi ý đọc kết quả.** Tỷ lệ mẫu `str` trong toàn bộ dữ liệu là 61,87%, so với 2,77% của `bytes`. Mọi tập đều có đủ sáu nhãn. B2 có tỷ lệ đúng hạng nhất cao hơn B0 theo tên 6,30 điểm phần trăm, nhưng F1 trung bình theo lớp chỉ đạt 69,40%. Khi mô tả lỗi `int` và `float`, dùng số mẫu thật của từng kiểu làm mẫu số. Các hình và bảng từ ba chương dùng số thứ tự, chú thích, nguồn và tham chiếu trong lời văn của báo cáo.
+
+### Minh họa nhanh với ba mẫu
+
+
+`python -m src.scale.demo` chạy B2 trên CPU. Để giới hạn phần minh họa vào ba ví dụ, đặt `export IE233_MODE=sample` trước khi mở Jupyter. Notebook 01 đọc dữ liệu mẫu, Notebook 02 mở checkpoint và lịch sử huấn luyện, Notebook 03 đọc kết quả test đã lưu và dự đoán một hàm mới. Dữ liệu mẫu nằm tại `data/sample/`.
 
 | Thành phần | Xuất xứ và cách kiểm tra |
 |---|---|
@@ -42,13 +72,13 @@ python -m jupyterlab
 
 1. **Notebook 01** đọc split và các graph đã lưu. Bảng thống kê và graph minh họa được xuất vào `$IE233_OUTPUT_DIR/data_graph/`.
 2. **Notebook 02** huấn luyện bốn mô hình và tính Majority baseline trên cùng corpus, seed 42. Kết quả mới ở `experiments/full_seed42/` bên trong thư mục output. Có thể tiếp tục lần huấn luyện bị dừng với cùng môi trường, mã, dữ liệu và cấu hình. Dùng thư mục kết quả mới cho thí nghiệm mới. Code kiểm tra hash của các tệp liên quan khi khôi phục.
-3. **Notebook 03** đọc kết quả đánh giá trong thư mục output. Với một lần huấn luyện mới đã chốt, đóng JupyterLab rồi khởi động lại bằng lệnh dưới để cho phép đánh giá test. Biến này phải có trong môi trường của kernel. Mở lại Notebook 03 với kernel mới. Kết quả đi vào `evaluation/full_seed42/`. Lần sau có thể đọc lại các bảng mà không bật biến này. Để xem điểm công bố ban đầu, dùng chế độ mẫu.
+3. **Notebook 03** đọc kết quả đánh giá trong thư mục output. Với một lần huấn luyện mới đã chốt, đóng JupyterLab rồi khởi động lại bằng lệnh dưới để cho phép đánh giá test. Biến này phải có trong môi trường của kernel. Mở lại Notebook 03 với kernel mới. Kết quả đi vào `evaluation/full_seed42/`. Lần sau có thể đọc lại các bảng mà không bật biến này. Để xem điểm công bố ban đầu và xuất hình, dùng chế độ báo cáo.
 
 ```bash
 IE233_EVALUATE_TEST=1 python -m jupyterlab
 ```
 
-Các bản ghi huấn luyện cũ có hash mã của commit gốc. Nhánh này lưu snapshot kết quả và hỗ trợ đọc corpus đã đóng băng, còn checkpoint resume của một lần huấn luyện mới đi cùng phiên bản mã của lần đó. Để quay về demo, chạy `unset IE233_MODE IE233_RUN_DIR IE233_OUTPUT_DIR IE233_EVALUATE_TEST` và khởi động kernel/JupyterLab mới.
+Các bản ghi huấn luyện cũ có hash mã của commit gốc. Nhánh này lưu snapshot kết quả và hỗ trợ đọc corpus đã đóng băng, còn checkpoint resume của một lần huấn luyện mới đi cùng phiên bản mã của lần đó. Để quay về chế độ báo cáo, chạy `unset IE233_MODE IE233_RUN_DIR IE233_OUTPUT_DIR IE233_EVALUATE_TEST` và khởi động kernel/JupyterLab mới.
 
 ## 3. Tự xây một corpus large-scale mới
 

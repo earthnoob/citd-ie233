@@ -25,13 +25,15 @@ python -m unittest discover -s tests -v
 python -m jupyterlab
 ```
 
-Mở lần lượt ba notebook trong `src/`, chọn kernel của môi trường vừa tạo và dùng **Run All Cells**. Chế độ mặc định `sample` chỉ đọc tệp đóng gói, dựng đồ thị và chạy inference. Graphviz là tùy chọn để hiển thị hình SVG, bảng đỉnh/cạnh và biểu diễn DOT có sẵn khi máy chưa cài Graphviz.
+Mở lần lượt ba notebook trong `src/`, chọn môi trường vừa cài và chạy tất cả các ô. Chế độ `report` xuất hình **PNG và SVG** vào `outputs/large_scale/v2/`. Cài **Graphviz** trên hệ điều hành (Ubuntu/WSL: `sudo apt install graphviz`) và kiểm tra bằng `dot -V`. Để xuất hình, đặt `IE233_MODE=report` và `IE233_V1_DIR` đến thư mục chứa ba gói kết quả v1 hoặc thư mục kết quả v1 đã giải nén. Nếu có dữ liệu SQLite, dùng cách đọc trực tiếp ở mục 1 của hướng dẫn. Bản sao mới chưa có dữ liệu v1 vẫn chạy được ở chế độ minh họa.
 
-| Notebook | Nội dung trong chế độ mẫu |
+| Notebook | Dữ liệu sử dụng và kết quả xuất |
 |---|---|
-| [01 · Dữ liệu và đồ thị](src/01_large_data_graph.ipynb) | Quy mô toàn bộ corpus, ba mẫu train có nguồn, mã đã che kiểu, bảng đỉnh/cạnh và đồ thị của một mẫu. |
-| [02 · Mô hình và huấn luyện](src/02_large_model_training.ipynb) | Nạp checkpoint, xem kiến trúc B2, số tham số, đường huấn luyện và bảng validation đã lưu. |
-| [03 · Đánh giá và demo](src/03_large_evaluation.ipynb) | So sánh các mô hình, confusion matrix, lỗi int/float và dự đoán mới bằng B2. |
+| [01 · Dữ liệu và đồ thị](src/01_large_data_graph.ipynb) | Chương 2 và 4. Đọc bảng của toàn bộ 94.653 đồ thị, đếm theo nhãn và tập, so sánh kích thước, loại đỉnh/cạnh, vẽ đồ thị hai phía và một đồ thị chương trình thật. Có thể đặt `IE233_RUN_DIR` để đọc trực tiếp toàn bộ đồ thị trong SQLite chính thức. |
+| [02 · Mô hình và huấn luyện](src/02_large_model_training.ipynb) | Đọc trọng số, số tham số và lịch sử huấn luyện chính thức, xuất hai đường diễn biến cho chương 5. |
+| [03 · Đánh giá và dự đoán](src/03_large_evaluation.ipynb) | Chương 5. Xuất so sánh năm mô hình trên 14.042 mẫu kiểm thử, F1 từng kiểu, ma trận nhầm lẫn và chạy dự đoán từ trọng số B2. |
+
+Chế độ `sample` vẫn dùng được để xem nhanh ba đồ thị huấn luyện. Chế độ `full` dùng cho một lần huấn luyện và đánh giá riêng. [Dữ liệu đầu vào, nguồn số liệu làm sạch và danh mục hình](src/LARGE_SCALE_GUIDE.md)
 
 ## Dữ liệu và kết quả
 

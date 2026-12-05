@@ -39,8 +39,9 @@ def neighborhood(graph, max_nodes):
     return selected
 
 
-def to_dot(graph, title, max_nodes=35):
-    selected = neighborhood(graph, max_nodes)
+def to_dot(graph, title, max_nodes=35, *, selected=None):
+    if selected is None:
+        selected = neighborhood(graph, max_nodes)
     caption = f'{title} | {len(selected)}/{len(graph["nodes"])} đỉnh được hiển thị'
     lines = ['digraph ProgramGraph {', '  rankdir=LR;', '  graph [bgcolor="white", fontname="sans-serif", labelloc="t", fontsize=14];',
              f'  label={q(caption)};', '  node [shape=box, style="rounded,filled", fillcolor="#f4f6f9", fontname="sans-serif", fontsize=10];',
